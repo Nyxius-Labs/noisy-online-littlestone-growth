@@ -12,6 +12,7 @@ authors:
 repository-code: https://github.com/Nyxius-Labs/noisy-online-littlestone-growth
 license: CC-BY-4.0
 version: 1.0.0
+doi: 10.5281/zenodo.25400143
 keywords:
   - online learning
   - label noise
