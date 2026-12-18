@@ -1,0 +1,37 @@
+{
+  "title": "Minimax Mistake Bounds for Noisy Online Classification via Littlestone Growth",
+  "upload_type": "publication",
+  "publication_type": "preprint",
+  "description": "<p>How many mistakes, in expectation, must an online learner make when each label it observes is flipped with probability at most eta &lt; 1/2 and its mistakes are counted against the true labels? Ben-David, Pal and Shalev-Shwartz (2009) left open a lower bound for arbitrary classes. At every fixed noise rate the minimax value is P = min{T, d + ln G(T)/lambda_eta} up to a factor that depends only on eta, where T is the horizon, d the Littlestone dimension, G(T) the largest number of realizable paths of a depth-T tree and lambda_eta = (1-2 eta) ln((1-eta)/eta). The lower bound holds for every class and horizon, and a hybrid learner built on a Bayes mixture over a smallest cover makes at most 5.26 P expected mistakes.</p><p>Source: https://github.com/Nyxius-Labs/noisy-online-littlestone-growth. Preprint, not peer reviewed.</p>",
+  "creators": [
+    {
+      "name": "Crainic, Jacob",
+      "affiliation": "University of Florida"
+    },
+    {
+      "name": "Yee, Brandon",
+      "affiliation": "Boston University"
+    }
+  ],
+  "keywords": [
+    "online learning",
+    "label noise",
+    "Massart noise",
+    "Littlestone dimension",
+    "mistake bounds",
+    "lower bounds"
+  ],
+  "license": "cc-by-4.0",
+  "access_right": "open",
+  "version": "1.0.0",
+  "language": "eng",
+  "communities": [],
+  "related_identifiers": [
+    {
+      "identifier": "https://github.com/Nyxius-Labs/noisy-online-littlestone-growth",
+      "relation": "isSupplementedBy",
+      "scheme": "url",
+      "resource_type": "software"
+    }
+  ]
+}

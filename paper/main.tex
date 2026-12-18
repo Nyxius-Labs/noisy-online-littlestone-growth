@@ -1,0 +1,884 @@
+\documentclass[11pt]{article}
+\usepackage{arxiv}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage[authoryear,round]{natbib}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{conjecture}[theorem]{Conjecture}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\renewenvironment{keywords}{\par\medskip\noindent\textbf{Keywords:}\ }{\par}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tikz}
+\usetikzlibrary{calc}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17}
+\usepackage{float}
+\usepackage{longtable}
+\setlength{\emergencystretch}{2em}
+
+\newcommand{\restate}[2]{\par\medskip\noindent\textbf{#1 (restated).}\ \emph{#2}\par\medskip}
+
+\renewcommand{\Pr}{\mathbb{P}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\Ldim}{\mathrm{Ldim}}
+\newcommand{\VC}{\mathrm{VC}}
+\newcommand{\Ber}{\mathrm{Ber}}
+\newcommand{\KL}{\mathrm{KL}}
+\newcommand{\kap}{\kappa_\eta}
+\newcommand{\lam}{\lambda_\eta}
+\newcommand{\bet}{\beta_\eta}
+\newcommand{\Ms}{M^\star}
+\newcommand{\Hc}{\mathcal H}
+\newcommand{\sep}{\mathrm{sep}}
+\providecommand{\tightlist}{\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+
+\tikzset{
+  real/.style     = {BurntOrange, thick},
+  base/.style     = {NavyBlue, thick},
+  ghost/.style    = {gray!55, thin},
+}
+\definecolor{BurntOrange}{RGB}{204,85,0}
+\definecolor{NavyBlue}{RGB}{0,0,128}
+
+
+\newtheorem{question}[theorem]{Question}
+\title{Minimax Mistake Bounds for Noisy Online Classification via Littlestone Growth}
+\renewcommand{\shorttitle}{Minimax Mistake Bounds via Littlestone Growth}
+\author{Jacob Crainic\\ University of Florida\\ \texttt{jcrainic@ufl.edu} \And Brandon Yee\\ Boston University\\ \texttt{bdyee@bu.edu}}
+\date{}
+\hypersetup{pdftitle={Minimax Mistake Bounds for Noisy Online Classification via Littlestone Growth},pdfauthor={Jacob Crainic, Brandon Yee}}
+\begin{document}
+\maketitle
+\begin{abstract}%
+How many mistakes, in expectation, must an online learner make when each label it observes is flipped with probability at most $\eta<\frac12$ and its mistakes are counted against the true labels? Ben-David, P\'al and Shalev-Shwartz (2009) left open a lower bound for arbitrary classes, and at every fixed noise rate the minimax value is $P=\min\{T,d+\ln G(T)/\lambda_\eta\}$ up to a factor that depends only on $\eta$. Here $T$ is the horizon, $d$ the Littlestone dimension, $G(T)$ the largest number of realizable paths of a depth-$T$ tree and $\lambda_\eta=(1-2\eta)\ln\frac{1-\eta}\eta$. The lower bound holds for every class and horizon, and a hybrid learner built on a Bayes mixture over a smallest cover makes at most $5.26P$ expected mistakes. To prove the lower bound, an information argument on trees whose levels are repeated is combined with an adaptive contraction lemma for Littlestone trees, which bounds the share of the log-growth at depth $T$ present at a shorter depth. Taking the growth at depth $\lceil\min\{1,\lambda_\eta\}T\rceil$ instead gives a quantity $P_\lambda\le P$ such that $P_\lambda/37$ bounds the minimax value from below for every class, horizon and noise rate. An upper bound of order $P_\lambda$ holds on the class of sets of at most $D$ points and is open in general. Against $P$ itself no factor can be uniform in $\eta$: ours is of order $L/\ln L$ as $\eta\to\frac12$, where $L=\ln(1/\lambda_\eta)$, and on that same class $P$ exceeds the minimax value by a factor of this order at some horizons.%
+\end{abstract}
+
+\begin{keywords}%
+online learning, label noise, Massart noise, Littlestone dimension, mistake bounds, lower bounds
+\end{keywords}
+
+\section{Introduction}\label{sec:intro}
+
+Littlestone's Standard Optimal Algorithm (SOA) makes at most $\Ldim(\Hc)$ mistakes on every realizable sequence, whatever the number of rounds, so without noise a class is learnable with a bounded number of mistakes exactly when its Littlestone dimension is finite \citep{Lit88}. Suppose now that each observed label is flipped, independently, with probability at most $\eta<\frac12$, and that mistakes are counted against the true labels; the target is still realizable, but the learner sees its labels only through a noisy channel. For this model \citet{BPS09} gave an upper bound of order $\min\{\ln|\Hc|,\Ldim(\Hc)\ln T\}/(1-2\eta)^2$ and lower bounds for the classes of $k$-subsets, and the second of the open questions at the end of their paper reads (their $\gamma$ is our $\eta$):
+\begin{quote}
+\emph{``The second open question is to find a lower bound on the expected mistakes in the stochastic model with noise rate $\gamma$ for arbitrary classes $H$.''}
+\end{quote}
+At every fixed noise rate the answer given here is tight up to a factor depending only on $\eta$: for every class, the lower bound of Theorem~\ref{thm:fixed} is within such a factor of the upper bound of Theorem~\ref{thm:upper}, and both are expressed through the Littlestone growth of the class.
+
+\paragraph{Main result.} Write $d=\Ldim(\Hc)$, $\lam=(1-2\eta)\ln\frac{1-\eta}\eta$, and let $G=G_{\Hc}$ be the Littlestone growth, so that $G(m)$ is the largest number of realizable paths (root-to-leaf label sequences that some $h\in\Hc$ follows) of a depth-$m$ binary tree of instances (Definition~\ref{def:growth}). Let $\Ms$ be the minimax expected number of mistakes against adaptive adversaries that choose the flip rates (Massart noise, from the margin condition~(5) of \citealt{MN06}), and let $\Ms_{\mathrm{obl}}\le\Ms$ be its value against oblivious adversaries with flip rate exactly $\eta$; this is the random classification noise of \citet{AnL88}, with the instances fixed in advance. Put
+\[
+P=\min\Bigl\{T,\ d+\frac{\ln G(T)}{\lam}\Bigr\};
+\]
+replacing $d$ by $\min\{T,d\}$ changes nothing, since both forms equal $T$ when $d\ge T$. For every class $\Hc$, every horizon $T$ and every $\eta\in(0,\frac12)$,
+\begin{equation}\label{eq:main}
+\frac{P}{C_\eta}\ \le\ \Ms_{\mathrm{obl}}(\Hc,T,\eta)\ \le\ \Ms(\Hc,T,\eta)\ \le\ 5.26\,P\qquad\text{(Theorems~\ref{thm:upper} and~\ref{thm:fixed})},
+\end{equation}
+where $C_\eta$ depends only on $\eta$, is at most $37$ for $\eta\le0.2285$, and is of order $L/\ln L$ as $\eta\to\frac12$, with $L=\ln(1/\lam)$: Theorem~\ref{thm:fixed} gives $C_\eta=O(L/\ln L)$, and Proposition~\ref{prop:necessity}(b) gives a matching lower bound for $L\ge3$. A numerical evaluation of our proof gives much smaller values, for example $C_\eta\le6.44$ at $\eta=0.1$ and $C_\eta\le17.32$ at $\eta=0.49$; these are upper bounds from a cell-by-cell evaluation of the bounds in the proofs (Appendix~\ref{app:numerics}), not closed-form theorems. The main contributions are the lower bound and the adaptive contraction lemma used to prove it (Lemma~\ref{lem:adcontract}). The order of the cover-mixture upper bound is known \citep{BPS09,WGS23}, and our version replaces $\min\{\ln|\Hc|,d\ln T\}/(1-2\eta)^2$ by $d+\ln G(T)/\lam$, using that the least cover of the class has exactly $G(T)$ members (Lemma~\ref{lem:cover}).
+
+\paragraph{Dependence on $\eta$.} The factor $C_\eta$ must grow as $\eta\to\frac12$, since on the class $\Hc_D$ of indicators of sets of at most $D$ points there are horizons at which $P/\Ms$ is at least of order $L/\ln L$ (Proposition~\ref{prop:necessity}), so the order of $C_\eta$ in~\eqref{eq:main} is optimal. If the growth is taken at the shorter horizon $T_\lambda=\lceil\min\{1,\lam\}T\rceil$, giving the quantity $P_\lambda$, the lower bound holds with an absolute constant: $\Ms_{\mathrm{obl}}\ge P_\lambda/37$ for every class, horizon and noise rate (Corollary~\ref{cor:Plambda}). An upper bound $\Ms\le C\,P_\lambda$ with an absolute constant $C$ would make $P_\lambda$ the answer uniformly in $\eta$, and Section~\ref{sec:necessity} states this as an open problem.
+
+\begin{table}[t]
+\centering\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.0cm}lll@{}}
+\toprule
+class & $G(m)$ & $\Ms$ at fixed $\eta$ & \citet{BPS09}\\
+\midrule
+finite $\Hc$, $|\Hc|\ge3$ & $|\Hc|$ for $m\ge\sep(\Hc)$ & $\Theta(\ln|\Hc|)$ once $T\ge k_{\eta,\Hc}\sep(\Hc)$ & $\ln|\Hc|$\\
+singletons and $\emptyset$, infinite domain & $m+1$ & $\Theta(\ln T)$ & $\ln T$\\
+sets of at most $d$ points & $\sum_{i\le d}\binom mi$ & $\Theta(d(1+\ln(T/d)))$ for $T\ge d$ & $d\ln T$\\
+cube on $d$ points $\cup$ singletons & at most $2^d+m+1$ & $\Theta(d+\ln T)$ & $d\ln T$\\
+$\Ldim=\infty$, for example thresholds on $[0,1]$ & $2^m$ & $T/2$ & none\\
+\bottomrule
+\end{tabular}
+\caption{Growth and minimax mistakes at a fixed noise rate; constants depend only on $\eta$. Rows two and four are asymptotic as $T\to\infty$, and the other rows hold for every $T$ in the stated range. Here $\sep(\Hc)$, the separation depth, is the least depth with $G(m)=|\Hc|$, and $k_{\eta,\Hc}$ depends on $\eta$ and $\Hc$ but not on $T$ (Theorem~\ref{thm:fixed}, Corollary~\ref{cor:regimes}). The cube class is $\{0,1\}^d$ on $d$ fixed points together with the singletons of an infinite domain. The last column gives the order at fixed $\eta$ of the upper bound $\min\{\ln|\Hc|,d\ln T\}/(1-2\sqrt{\eta(1-\eta)})$ of \citet[Theorem~3]{BPS09}, which is vacuous in the last row; rows three and four show where the two differ.}
+\label{tab:classes}
+\end{table}
+
+The first term of $P$ is the cost without noise, since on a shattered tree of depth $\min\{T,d\}$ each label is a fair coin to the learner. The second term is the cost of information: in each round the noisy label carries at most $\lam$ nats per unit of the learner's error probability (Lemma~\ref{lem:info}), and the learner must acquire the $\ln G(T)$ nats that identify the target on a hard tree. For a finite class with $|\Hc|\ge3$, once $T$ exceeds the separation depth (the least depth of a tree that sends every function to its own leaf) by a factor that depends on $\eta$ and $\Hc$ but not on $T$, we get $(\ln|\Hc|-1)/\lam\le\Ms\le\ln|\Hc|/\kap$, where $\kap=\KL(\Ber(1-\eta)\|\Ber(\frac12))$ (Corollary~\ref{cor:regimes}(a)). The number of mistakes then depends on the class only through $|\Hc|$, as Ben-David, P\'al and Shalev-Shwartz expected (``for finite $H$ the number of mistakes \dots\ depends only on the cardinality of $H$''). The Littlestone dimension does not determine $\Ms$: $\Hc_d$ and the cube on $d$ points (all $2^d$ labelings of $d$ fixed points) together with the singletons both have Littlestone dimension $d$, yet as $T\to\infty$ the first forces order $d\ln T$ mistakes and the second order $d+\ln T$ (Table~\ref{tab:classes}).
+
+\paragraph{Technical overview.} Both bounds start from the method of Ben-David, P\'al and Shalev-Shwartz, who used a Bayes mixture over experts that see only the instances and cover the class on every instance sequence for the upper bound, and information arguments with repeated queries for the lower bound. Their cover has at most $\sum_{i\le\min\{d,T\}}\binom Ti$ members, and the sequential covers of \citet{RST14} are the closest general object. Section~\ref{sec:setting} sets up the game and shows that the least cover of a class by experts whose predictions depend only on the instances seen so far has exactly $G(T)$ members (Lemma~\ref{lem:cover}). The hybrid learner of Section~\ref{sec:upper} is a Bayes mixture that passes the rounds on which it is unsure to a second learner, and it adapts known methods: one log-loss inequality bounds both its confident mistakes and its unconfident rounds, and on the unconfident rounds it runs a weighted majority of SOA experts with flips at marked rounds. Section~\ref{sec:lower} gives, for every class, every $\theta\in(0,1]$ and every $m$ with $mk\le T$, the lower bound $(1-\theta)\ln G(m)/\lam$, where $k$ is of order $\ln(m/\ln G(m))+\ln\frac1\theta$ divided by the Bhattacharyya distance $\bet=-\ln(2\sqrt{\eta(1-\eta)})$ between the two label distributions (Theorem~\ref{thm:lowerC}). Its proof counts, for each level of the tree, only the entropy that $k$ noisy copies leave about its bit (Lemma~\ref{lem:resid}), a prior-dependent form of R\'enyi's bound on the decay of equivocation \citep{HR70}, and so never needs the learner to recover each bit. A majority vote over the repeated labels would need $\lceil4\ln T/(1-2\eta)^2\rceil$ repetitions per level, a number that grows with $T$, while our bound needs a number that does not (Section~\ref{sec:lower} compares the two). Section~\ref{sec:fixed} turns Theorem~\ref{thm:lowerC} into the left side of~\eqref{eq:main} and derives its consequences for standard classes. Section~\ref{sec:necessity} shows that $C_\eta$ must grow like $L/\ln L$, proves the lower bound in terms of $P_\lambda$ and states the open problem, and the appendices give the proofs in the order of the body.
+
+\paragraph{The contraction lemma.} The step from Theorem~\ref{thm:lowerC} to~\eqref{eq:main} is an adaptive contraction lemma (Lemma~\ref{lem:adcontract}), new as far as we know: once $T\ge8(d+1)k^{1/\epsilon}$, $\ln G(T/k)$ is as large as $\ln G(T)$ up to a factor $1-\epsilon$ and an additive $O(d)$, so no class has most of $\ln G(T)$ in the last levels of such a horizon. In its sharper form the lemma has no additive loss: when $q\ge3$ and $T-d+1\ge2dq$, a depth of order $dq$ already carries a fraction $\ln(q/2)/\ln(T/d)$ of $\ln G(T)$ (Corollary~\ref{cor:holder}), and this gives the order $L/\ln L$ of $C_\eta$. The lemma is a statement about Littlestone trees alone and involves neither noise nor a learner. The sequential Sauer--Shelah lemma \citep{RST14,Bha21} bounds $G$ from above at each depth, whereas the contraction lemma bounds the growth at a shorter depth from below by the growth at depth $T$. Its non-adaptive form, $G(T)\binom md\le G(m)\binom Td$ (Lemma~\ref{lem:contract}), gives nothing when $\ln G(T)\le d\ln(2k)$.
+
+\paragraph{Related work.} \citet{BPS09} prove the upper bound with the cover above, lower bounds for the classes with exactly $k$ ones (their Theorems~17 and~18), and $\frac12\min\{T,\Ldim\}$ by averaging; their Lemma~14 is a lower bound for each class, but for adversarial labels (regret). Since $\lam\ge2(1-2\eta)^2$, $\ln G(T)\le\ln|\Hc|$, and $\ln G(T)\le d\ln(eT/d)$ for $T\ge d$, the upper bound in~\eqref{eq:main} is at most an absolute constant times theirs when $T\ge3$; for $2\le T<d$ we have $P=T$ and their bound is at least $T\ln2$. In the other direction, Corollary~\ref{cor:regimes}(a) shows that at each fixed $\eta$ every finite class with $|\Hc|\ge3$ attains the order $\ln|\Hc|$ of their finite-class bound once $T$ passes a threshold. Their order $d\ln T$ is attained by $\Hc_d$ and exceeds $\Ms$ on the cube with the singletons by a factor of order $d\ln T/(d+\ln T)$, so as $d$ grows with $\ln T\ge d$, no bound in terms of $d$ and $T$ alone is within a factor depending only on $\eta$ of $\Ms$ for every class. \citet{WGS23} prove upper bounds of the size of a cover for this noise model: in the numbering of the arXiv v2 PDF, $2\log|\Hc|/(1-2\eta)^2$ for the expected risk of a finite class in our parametrization (Theorem~25), and with high probability order $(\Ldim+1)\log T/(1-2\eta)^2$ for classes of finite Littlestone dimension (Corollary~31). Their lower bounds are existential: for each size $K$ they build one class, the cube on $\log K$ points, that forces order $\log K$ mistakes divided by the Hellinger gap \citep[Theorem~20 and Corollary~26]{WGS23}, and their revision keeps this form \citep[Proposition~5]{WGS23v3}. Similar constructions appear in \citet[Remark~32]{WGS23} and \citet[Proposition~10.5]{WGS26}. Specialized to $\{0,1\}$-valued classes, Theorem~3.2 of \citet{LAR24} gives that $\ln G(T)$ is the minimax log-loss regret of noiseless sequential probability assignment with contexts. That result gives no lower bound on mistakes in our game, where each bit reaches the learner only through noisy copies. A hard instance must repeat each bit, so Theorem~\ref{thm:lowerC} sees the growth only at depth about $T/k$, and Lemma~\ref{lem:adcontract} relates it to the growth at depth $T$. Other models include efficient learning of margin halfspaces with mistakes counted against noisy labels \citep{DKTZ24} and noisy individual sequences \citep{WMS01}. To our knowledge, no earlier lower bound for this game grows with $\ln|\Hc|$ for an arbitrary finite class, or with $T$ for an arbitrary infinite class of finite Littlestone dimension.\looseness=-1
+\section{The game and Littlestone growth}\label{sec:setting}
+
+Fix a nonempty class $\Hc\subseteq\{0,1\}^{\mathcal X}$, a horizon $T$ and a noise bound $\eta\in(0,\frac12)$. Nature fixes a target $h^\star\in\Hc$, and in rounds $t=1,\dots,T$:
+\begin{enumerate}\tightlist
+\item the adversary picks an instance $x_t\in\mathcal X$ and a flip rate $\eta_t\in[0,\eta]$;
+\item the learner, who has seen $x_{1:t}$ and $\tilde y_{1:t-1}$, predicts $\hat y_t\in\{0,1\}$ (possibly at random);
+\item the learner sees $\tilde y_t=h^\star(x_t)\oplus\xi_t$, with $\xi_t\sim\Ber(\eta_t)$ independent of everything else.
+\end{enumerate}
+The learner knows $\Hc$, $T$ and $\eta$, except where a result says otherwise, as for the learner of Corollary~\ref{cor:unknown}, which is not given $\eta$. Mistakes are counted against the true labels, $M_T=\sum_{t\le T}\ind[\hat y_t\ne h^\star(x_t)]$. In the adaptive game $(x_t,\eta_t)$ may depend on $h^\star$ and on the past; $\Ms(\Hc,T,\eta)$ is the infimum over learners of the supremum over targets and adaptive adversaries of $\E M_T$. In the oblivious game $\eta_t\equiv\eta$ and $x_{1:T}$ is a function of $h^\star$ alone, fixed in advance and not shown; its value is $\Ms_{\mathrm{obl}}$, and $\Ms_{\mathrm{obl}}\le\Ms$ because an oblivious adversary is a special adaptive one. Every upper bound below is for $\Ms$ and every lower bound for $\Ms_{\mathrm{obl}}$, so each also holds for random classification noise ($\eta_t\equiv\eta$ with adaptively chosen instances), whose value lies between the two (Appendix~\ref{app:model}).
+
+A \emph{tree} of depth $m$ is a map $\mathcal T:\{0,1\}^{<m}\to\mathcal X$, and a path $b\in\{0,1\}^m$ is \emph{realizable} if some $h\in\Hc$ has $h(\mathcal T(b_{1:i-1}))=b_i$ for all $i\le m$. $\Ldim(\Hc)$ is the largest $m$ for which some tree has all $2^m$ paths realizable.\looseness=-1
+
+\begin{definition}[Littlestone growth]\label{def:growth}
+Put $G(\Hc',0)=1$ for nonempty $\Hc'$, $G(\emptyset,m)=0$ for every $m\ge0$, and \[G(\Hc',m)=\max_{x\in\mathcal X}\bigl[G(\Hc'_{x,0},m-1)+G(\Hc'_{x,1},m-1)\bigr],\] where $\Hc'_{x,b}=\{h\in\Hc':h(x)=b\}$. Write $G_{\Hc}(m)=G(\Hc,m)$.
+\end{definition}
+
+$G_{\Hc}(m)$ is the largest number of realizable paths of a depth-$m$ tree (Lemma~\ref{lem:growth}(ii)). It is the sequential $0$-cover number of \citet{RST14} and the thicket shatter function of \citet{Bha21}; it is at most $\sum_{i\le d}\binom mi$ for $d=\Ldim(\Hc)$, it equals $2^m$ for $m\le d$, and it is at most $|\Hc|$ (Lemma~\ref{lem:growth}). For example, the singletons and the empty set on an infinite domain have $G(m)=m+1$, and the class $\Hc_D$ of indicators of the sets of at most $D$ points of an infinite domain has $\Ldim(\Hc_D)=D$ and $G_{\Hc_D}(m)=\sum_{i\le D}\binom mi$ (Appendix~\ref{app:Hd}). The learners of Section~\ref{sec:upper} use $G$ through the following characterization.\looseness=-1
+
+\begin{lemma}[Smallest cover]\label{lem:cover}
+Call a family $\mathcal F$ of maps $f:\mathcal X^{\le m}\to\{0,1\}$ a \emph{cover} of $\Hc'$ at depth $m$ if for every $h\in\Hc'$ and every $x_{1:m}$ some $f\in\mathcal F$ has $f(x_{1:t})=h(x_t)$ for all $t\le m$. The least size of a cover of $\Hc'$ at depth $m$ is $G(\Hc',m)$.
+\end{lemma}
+
+\noindent\emph{Proof: Appendix~\ref{app:growth}.}
+
+Covers by experts whose predictions depend only on the instances seen so far go back to \citet{BPS09}, whose cover has $\sum_{i\le\min\{d,T\}}\binom Ti$ members (as recalled by \citealt{ST26}; see also \citealt{WS26}). The sequential covers of \citet{RST14}, and those that \citet{LAR24} use, are built for one tree at a time and give upper bounds; Lemma~\ref{lem:cover} shows that for binary classes a single cover valid on every instance sequence has least size exactly $G(T)$. The analysis uses three divergences of the channel. With $s=1-2\eta$,
+\[
+\kap=\KL\bigl(\Ber(1-\eta)\|\Ber(\tfrac12)\bigr),\qquad \lam=\KL\bigl(\Ber(1-\eta)\|\Ber(\eta)\bigr)=s\ln\tfrac{1-\eta}\eta,
+\]
+and $\bet=-\ln\bigl(2\sqrt{\eta(1-\eta)}\bigr)$.
+Here $\kap$ is the least expected excess log loss of a round in which the mixture of Section~\ref{sec:upper} predicts the wrong label, $\lam$ is the largest information that one noisy label carries per unit of error probability, and $e^{-\bet}$ is the Bhattacharyya coefficient of one noisy copy. All three are at least $s^2/2$, and they are of order $s^2$ as $\eta\to\frac12$: $s^2/2\le\kap\le s^2$, $\lam\ge2s^2$, $2\bet<\lam<4\bet$ and $\bet>s^2/2$ (Lemma~\ref{lem:const}). The same two constants decide noisy sorting with comparisons flipped with probability $p$: \citet{GX23} show that $(1\pm o(1))(1/\kappa_p+1/\lambda_p)\,n\ln n$ comparisons are necessary and sufficient to sort $n$ elements with error probability $o(1)$.
+\section{Upper bounds}\label{sec:upper}
+
+The learner is a Bayes mixture over the cover of Lemma~\ref{lem:cover}, and each of its mistakes adds at least $\kap$ nats to its log loss, which gives the bound $\ln G(T)/\kap$. As $\eta\to0$ this bound tends to $\ln G(T)/\ln2$, which can be far above Littlestone's bound $d$ (for $\Hc_d$ it is of order $d\ln(T/d)$), so a second learner predicts on the rounds on which the mixture is unsure.
+
+\begin{theorem}[Upper bound]\label{thm:upper}
+For every nonempty $\Hc$, every $T\ge1$ and every $\eta\in(0,\frac12)$,
+\[
+\Ms(\Hc,T,\eta)\ \le\ \min\Bigl\{\frac T2,\ \frac{\ln G_{\Hc}(T)}{\kap},\ 2.5\min\{T,\Ldim(\Hc)\}+5.26\,\frac{\ln G_{\Hc}(T)}{\lam}\Bigr\}.
+\]
+\end{theorem}
+
+\noindent\emph{Proof: below for the second term; Appendix~\ref{app:upper} for the rest.} Since $\min\{T/2,X\}\le5.26\min\{T,Y\}$ whenever $X\le5.26\,Y$, the theorem gives $\Ms\le5.26\,P$, the right inequality of~\eqref{eq:main}. The first term comes from guessing each label uniformly at random.\looseness=-1
+
+\begin{proof}[Proof of $\Ms\le\ln G_{\Hc}(T)/\kap$]
+Let $f_1,\dots,f_N$ be a cover at depth $T$ with $N=G_{\Hc}(T)$ (Lemma~\ref{lem:cover}). Expert $j$ gives $\tilde y_t$ probability $1-\eta$ if $\tilde y_t=f_j(x_{1:t})$ and $\eta$ otherwise. The learner forms the Bayes mixture $P_t$ with a uniform prior and predicts the label of larger posterior weight. Telescoping, $\sum_t\ln\frac{p_j(\tilde y_t)}{P_t(\tilde y_t)}\le\ln N$ for every $j$ on every run. On the realized instances some $j^\star$ agrees with $h^\star$ in every round (which $j^\star$ may depend on the run), so the mixture's log loss exceeds that of expert $j^\star$, which assigns probability $1-\eta$ to the true label in every round, by at most $\ln N$ on every run. Condition on the past and on $(x_t,\eta_t)$, and let $q$ be the mixture's probability of the true label. The expected excess log loss of the round is
+\begin{equation}\label{eq:round}
+\varepsilon(\eta_t)=(1-\eta_t)\ln\frac{1-\eta}{q}+\eta_t\ln\frac{\eta}{1-q}\ \ge\ \KL\bigl(\Ber(1-\eta)\|\Ber(q)\bigr),
+\end{equation}
+because $\varepsilon$ is affine in the flip rate $\eta_t\in[0,\eta]$, equals the right side at $\eta_t=\eta$, and at $\eta_t=0$ exceeds it by $\eta\ln\frac{(1-\eta)(1-q)}{\eta q}\ge0$, since $q\le1-\eta$. The right side decreases in $q$ on $(0,1-\eta]$, and a mistake means $q\le\frac12$ (the learner predicted the label of larger weight), so then $\varepsilon(\eta_t)\ge\kap$. Since also $\varepsilon(\eta_t)\ge0$ in every round, $\kap\,\E M_T\le\ln N$.
+\end{proof}
+
+\paragraph{The hybrid learner (proof sketch).} Rounds on which the mixture is unsure are themselves costly for its log loss, so there are few of them, and a noise-tolerant Littlestone learner can afford to handle them. Fix $\delta\in(0,\frac12]$ and call a round \emph{confident} if the mixture puts mass at least $1-\delta$ on one label. \emph{Step 1.} On confident rounds the learner follows the mixture, and a mistake there means that the true label had mass at most $\delta$, which adds at least $\Lambda_\delta=\KL(\Ber(1-\eta)\|\Ber(\eta+s\delta))$ to the expected log loss. \emph{Step 2.} On an unconfident round the true label has mass below $1-\delta$, which adds at least $\Gamma_\delta=\KL(\Ber(1-\eta)\|\Ber(1-\eta-s\delta))$. Both additions are bounded by the same total, $\Lambda_\delta\,\E M_C+\Gamma_\delta\,\E N_U\le\ln G_{\Hc}(T)$, where $M_C$ counts confident mistakes and $N_U$ counts unconfident rounds (Lemma~\ref{lem:budget}). \emph{Step 3.} The unconfident rounds are fed to a second learner. Each of them carries a flip with probability at most $\eta$, so the number $F_U$ of flips among them has $\E F_U\le\eta\,\E N_U$. The second learner is a weighted majority \citep{LW94} over the experts of \citet{BPS09}, each of which runs the SOA but takes the other label at the rounds marked by its own flip bits. If some function of the class disagrees with $F$ of the observed labels, it makes at most $16.6F+2.5d$ mistakes against those labels and at most $17.6F+2.5d$ against that function (Lemma~\ref{lem:mwm}), a tradeoff of the shape of \citet[Theorem~4.4]{AL99}. So $\E M\le2.5\min\{T,d\}+\ln G_{\Hc}(T)\max\{1/\Lambda_\delta,\ 17.6\eta/\Gamma_\delta\}$ (Proposition~\ref{prop:hybrid}). \emph{Step 4.} The learner chooses $\delta$ to balance the two terms for each $\eta$, or uses the plain mixture where $\lam/\kap$ is small. The resulting coefficient of $\ln G_{\Hc}(T)/\lam$ is at most $5.26$ for every $\eta$ (Lemma~\ref{lem:abs}, a cell computation with monotonicity proved by hand, Appendix~\ref{app:numerics}). For $\eta\le1/(100(d+2)^3)$ and $1\le d<\infty$, replacing the weighted majority by a simpler leader learner gives $\Ms\le d+2\ln G_{\Hc}(T)/\lam$, which tends to Littlestone's bound $d$ as $\eta\to0$ (Proposition~\ref{prop:smallnoise} in Appendix~\ref{app:upper}).\looseness=-1
+
+A learner that is not given $\eta$ attains a bound of the same form with larger constants and an additive term (Corollary~\ref{cor:unknown} in Appendix~\ref{app:unknown}); for $\eta>\frac1{30}$ it is $O\bigl((\ln G_{\Hc}(T)+\ln\ln\frac4{1-2\eta})/(1-2\eta)^2\bigr)$. The learner is a master algorithm over copies of the hybrid tuned to a grid of rates, a device that \citet[Theorem~2.10]{FHMM23} use for an unknown number of label errors. For finite classes and unknown $\eta$, \citet[Theorem~3]{PSW25} give $O(\log^2|\Hc|/(1-2\eta)^4)$, and \citet[Theorem~10]{WGS23v3}, revising \citet{WGS23}, give $4\log|\Hc|/(1-2\eta)^2+(2+\frac43\log|\Hc|)/(1-2\eta)$ with AdaHedge, which has no $\ln\ln$ term. The new part of Corollary~\ref{cor:unknown} is therefore its extension to classes of finite Littlestone dimension, with $\ln G_{\Hc}(T)$ in place of $\log|\Hc|$.
+\section{The general lower bound}\label{sec:lower}
+
+In the hard instance of Figure~\ref{fig:tree} the target is a random path of a depth-$m$ tree, so the learner must acquire $\ln G(m)$ nats about it, and each nat costs at least $1/\lam$ mistakes in expectation (Lemma~\ref{lem:info}). Each node is shown $k$ times so that its noisy labels carry its bit, and the entropy that $k$ noisy copies leave about a bit (Lemma~\ref{lem:resid}) bounds the information they fail to carry; both lemmas are proved in Appendix~\ref{app:lower}.\looseness=-1
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=8mm,y=7mm]
+  \tikzset{blk/.style={draw=red!60!black,fill=red!14,rounded corners=2pt,minimum width=7mm,minimum height=3mm,inner sep=0pt}}
+  \coordinate (A) at (0,0);
+  \coordinate (B) at (-2.2,-1.2);  \coordinate (C) at (2.2,-1.2);
+  \coordinate (B0) at (-3.3,-2.4); \coordinate (B1) at (-1.1,-2.4);
+  \coordinate (C0) at (1.1,-2.4);  \coordinate (C1) at (3.3,-2.4);
+  \foreach \a/\b in {A/B,B/B0,B/B1} \draw[gray!60,thick] (\a)--(\b);
+  \draw[gray!60,thick] (B0)--(-3.85,-3.6); \draw[gray!60,thick] (B0)--(-2.75,-3.6);
+  \draw[gray!60,thick] (B1)--(-1.65,-3.6); \draw[gray!60,thick] (C0)--(0.55,-3.6);
+  \draw[ghost,dashed] (C)--(C1); \draw[ghost,dashed] (B1)--(-0.55,-3.6);
+  \draw[real,very thick] (A)--(C)--(C0)--(1.65,-3.6);
+  \foreach \n in {A,B,C,B0,B1,C0} {\node[blk] at (\n) {};
+    \foreach \k in {-1.5,-0.5,0.5,1.5} \fill[red!60!black] ($(\n)+(0.17*\k,0)$) circle (0.8pt);}
+  \filldraw[draw=gray!60,fill=white] (C1) circle (2pt);
+  \filldraw[draw=gray!60,fill=white] (-0.55,-3.6) circle (2pt);
+  \foreach \x in {-3.85,-2.75,-1.65,0.55} \fill[gray!60] (\x,-3.6) circle (2pt);
+  \fill[BurntOrange] (1.65,-3.6) circle (2.6pt);
+\end{tikzpicture}
+\caption{The hard instance. The target is a uniformly random realizable path of a depth-$m$ tree with $G_{\Hc}(m)$ realizable paths ($5$ of $8$ here; dashed edges lead to unrealizable leaves). Every node carries $k$ rounds (red dots), used when the target's path (orange) reaches it, so the learner sees each bit of the path only through $k$ noisy copies.}
+\label{fig:tree}
+\end{figure}
+
+\begin{theorem}[Lower bound]\label{thm:lowerC}
+For every nonempty class, every $T\ge1$, every $\eta\in(0,\frac12)$ and all integers $m,k\ge1$ with $mk\le T$,
+\[
+\Ms_{\mathrm{obl}}(\Hc,T,\eta)\ \ge\ \max\{\mathrm{LB}_1(m,k),A_2,A_3\},
+\]
+where $\mathrm{LB}_1(m,k)=\bigl[\ln G_{\Hc}(m)-e^{-k\bet}\sqrt{\ln2\,m\ln G_{\Hc}(m)}\bigr]/\lam$, $A_2=\frac12\min\{T,\Ldim(\Hc)\}$ and $A_3=\frac14\min\{T,1+\lfloor\frac1{2\lam}\rfloor\}$. The term $A_3$ requires $|\Hc|\ge2$.
+\end{theorem}
+
+\noindent\emph{Proof: below for $\mathrm{LB}_1$; Appendix~\ref{app:lower} for $A_2$ and $A_3$.} The term $A_2$ is the averaging argument of \citet{BPS09} on a shattered tree, and $A_3$ comes from two functions that disagree on one point. We call $e^{-k\bet}\sqrt{\ln2\,m\ln G_{\Hc}(m)}$ the \emph{correction term}. For it, $k$ of order $1/\bet$ times a logarithm suffices. For $\theta\in(0,1]$ and $k=k_\theta(m)=\max\{1,\lceil(\frac12\ln\frac{m\ln2}{\ln G_{\Hc}(m)}+\ln\frac1\theta)/\bet\rceil\}$, $\mathrm{LB}_1(m,k)\ge(1-\theta)\ln G_{\Hc}(m)/\lam$ (Corollary~\ref{cor:adaptive}).
+
+So a finite class costs at least $(1-\theta)\ln|\Hc|/\lam$ once $T\ge k\,\sep(\Hc)$, where $\sep(\Hc)$ is the least depth at which $G_{\Hc}=|\Hc|$ and $k$ does not depend on $T$. A majority vote over the repeated labels of each level needs $k=\lceil4\ln T/(1-2\eta)^2\rceil$ repetitions for $T\ge2$, a number that grows with $T$, while $k_\theta(m)$ does not depend on $T$. At that $k$, $e^{-k\bet}\le T^{-2}$ by Lemma~\ref{lem:const}(e) and $\sqrt{\ln2\,m\ln G(m)}\le m\ln2$, so the theorem gives at least $[\ln G(\lfloor T/k\rfloor)-\ln2/(kT)]/\lam$, the bound of majority voting. Lemma~\ref{lem:resid} is the binary symmetric case, with a constant that depends on the prior, of R\'enyi's result that the equivocation (the conditional entropy of the bit given the observations) left by $k$ i.i.d.\ observations decays like the $k$-th power of the Chernoff coefficient, which here is the Bhattacharyya coefficient $e^{-\bet}$ \citep[Section~III]{HR70}, and \citet[proof of Theorem~20]{WGS23} use the same decay in a lower bound for two points.\looseness=-1
+
+
+\begin{proof}[Proof of the bound $\mathrm{LB}_1$ of Theorem~\ref{thm:lowerC}]
+Let $g=G_{\Hc}(m)$ and take a depth-$m$ tree with $g$ realizable paths (Lemma~\ref{lem:growth}(ii)). Pick one function $h_b$ for each realizable path $b$, and let the target be $h_B$ with $B$ uniform on the realizable paths. The adversary shows the node $\mathcal T(B_{1:i-1})$ in each of the $k$ rounds of stage $i\le m$, and a fixed instance in the last $T-mk$ rounds, whose mistakes we do not count; this sequence is a function of the target. Tell the learner $B_{1:i-1}$ at the start of stage $i$, which can only help it. Given $B_{1:i-1}=v$, the stage-$i$ labels $Y_i$ are $k$ noisy copies of $B_i\sim\Ber(p_i(v))$, where $p_i(v)=\Pr(B_i=1\mid B_{1:i-1}=v)$. Given $B_{1:i-1}=v$, the earlier labels and the learner's coins are independent of $B_i$ and of the flips of stage $i$. By Lemma~\ref{lem:info} applied round by round and the chain rule for the $k$ labels of the stage, the expected number of mistakes in stage $i$ is at least $I(B_i;Y_i\mid B_{1:i-1}=v)/\lam$, and by Lemma~\ref{lem:resid}(b) this information is at least $\mathsf h(p_i)-2\ln2\sqrt{p_i(1-p_i)}\,e^{-k\bet}$. Average over $v$ and sum over $i$; since $\sum_i\E\,\mathsf h(p_i)=H(B)=\ln g$,
+\[
+\lam\,\E M_T\ \ge\ \ln g-2\ln2\,e^{-k\bet}\sum_{i\le m}\E\sqrt{p_i(1-p_i)}.
+\]
+By Jensen and Cauchy--Schwarz the sum is at most $\sqrt{m\sum_i\E\,p_i(1-p_i)}$, and $p(1-p)\le\mathsf h(p)/(4\ln2)$ (Lemma~\ref{lem:resid}(a)) bounds $\sum_i\E\,p_i(1-p_i)$ by $\ln g/(4\ln2)$. This gives $\lam\,\E M_T\ge\ln g-e^{-k\bet}\sqrt{\ln2\,m\ln g}$.
+\end{proof}
+\section{Fixed noise rate}\label{sec:fixed}
+
+Theorem~\ref{thm:lowerC} uses the growth at depth $m\le T/k$, while the upper bound uses it at depth $T$, so to compare them we must bound how much of $\ln G(T)$ is already present at a shorter depth. Fix a depth-$T$ tree with $G(T)$ realizable paths and let $\Hc_v$ be the functions consistent with node $v$. Call the child $b$ of $v$ that maximizes $\Ldim(\Hc_{vb})$ the \emph{major move} (with $\Ldim(\emptyset)=-1$, ties to $0$), and the other one \emph{minor}. The two children of a nonempty class cannot both keep its Littlestone dimension, so a realizable path makes at most $d$ minor moves, and the path is determined by the levels of its minor moves.\looseness=-1
+
+Build a depth-$m$ tree from a uniformly random set of $m$ levels by following major moves at the other levels. It keeps every realizable path whose minor moves all fall in the chosen set, and this gives $G_{\Hc}(T)\binom md\le G_{\Hc}(m)\binom Td$ for $d\le m\le T$ (Lemma~\ref{lem:contract}, proved in Appendix~\ref{app:fixed}). Hence $\ln G(m)\ge\ln G(T)-d\ln(2k)$ for $m=\lfloor T/k\rfloor\ge2d$, which gives nothing when $\ln G(T)\le d\ln(2k)$: as far as this bound shows, a class could have $\ln G(T/k)=O(d)$ while $\ln G(T)$ is much larger than $d$. The adaptive form below rules out this possibility. Besides a random set of $m_0$ levels, at every node where a minor move can start it also keeps the $q$ levels that carry the largest numbers of realizable paths whose next minor move is there.\looseness=-1
+
+\begin{lemma}[Adaptive contraction]\label{lem:adcontract}
+Let $1\le d=\Ldim(\Hc)<\infty$, $T\ge1$, $\alpha\in(0,1]$, and let $m_0,q$ be integers with $d\le m_0\le T$ and $q\ge1$. Put $\rho=\frac{m_0-d+1}{T-d+1}$ and $\nu=\min\{1,\inf_{W\ge q}(q+\rho(W-q))W^{-\alpha}\}$. Then $G_{\Hc}(m_0+(d+1)q)\ge\nu^dG_{\Hc}(T)^\alpha$. If $\alpha<1$, then $\nu\ge\min\{1,(q(1-\rho))^{1-\alpha}\rho^\alpha\}$, so $G_{\Hc}(m_0+(d+1)q)\ge G_{\Hc}(T)^\alpha$ whenever $(q(1-\rho))^{1-\alpha}\rho^\alpha\ge1$; if $\alpha=1$, then $\nu=\rho$. Consequently, for every $\epsilon\in(0,1)$ and all integers $k\ge1$ and $T\ge8(d+1)k^{1/\epsilon}$,
+\begin{equation}\label{eq:nolate}
+\ln G_{\Hc}(\lfloor T/k\rfloor)\ \ge\ (1-\epsilon)\bigl(\ln G_{\Hc}(T)-d\ln4\bigr),
+\end{equation}
+and for $\epsilon=\frac12$ the condition $T\ge4(d+1)k^2$ suffices.
+\end{lemma}
+
+\noindent\emph{Proof: Appendix~\ref{app:fixed}.} In words, the depth $\lfloor T/k\rfloor$ already has all but an $\epsilon$ fraction of $\ln G(T)-d\ln4$. \emph{Sketch. Step 1 (injection).} A selection rule marks, at each node, whether the next level is kept; a realizable path is kept if all its minor levels are marked. As in Lemma~\ref{lem:contract}, the kept paths inject into the realizable paths of a tree whose depth is the largest number of marked levels on a kept path, here at most $m_0+(d+1)q$, because a path splits into at most $d+1$ segments at its minor moves. \emph{Step 2 (prefix tree).} Let $w$ be the root or a node that ends in a minor move, and let $N(w)$ be the number of realizable paths through $w$. One of them makes no further minor move, and the others are grouped by the level $t$ of their next minor move, which leads to a node $c_t(w)$ of strictly smaller Littlestone dimension, so $N(w)=1+\sum_tN(c_t(w))$. \emph{Step 3 (rule).} Mark at $w$ the $q$ levels with the largest $N(c_t(w))$, plus a uniformly random set of $m_0$ levels, fixed in advance. \emph{Step 4 (averaging).} The random set contains a given set of $j\le d$ unmarked minor levels with probability at least $\rho^j$. \emph{Step 5 (induction).} Induction on $\ell(w)=\Ldim(\Hc_w)$ shows that the expected number of kept paths through $w$ is at least $\nu^{\ell(w)}N(w)^\alpha$. With $n_t=N(c_t(w))$, the step needs $\sum_{\mathrm{top}}n_t^\alpha+\rho\sum_{\mathrm{rest}}n_t^\alpha\ge\nu(\sum_tn_t)^\alpha$. Every value $n_t$ in the rest is at most the smallest top value $b$, so $n_t^\alpha\ge n_tb^{\alpha-1}$, and the difference of the two sides is smallest when all top values equal $b$, where it is $b^\alpha[q+\rho(W-q)-\nu W^\alpha]\ge0$ with $W\ge q$.
+
+For inequality~\eqref{eq:nolate} as stated, with the factor $1-\epsilon$ and the loss $d\ln4$, the exponent $1/\epsilon$ cannot be lowered: on $\Hc_D$, inequality~\eqref{eq:nolate} fails for every $T$ with $kD\le T<D(k/(e4^{1-\epsilon}))^{1/\epsilon}$, so no condition of the form $T\ge c\,dk^a$ with $a<1/\epsilon$ suffices for all $k$ (Proposition~\ref{prop:nolatetight} in Appendix~\ref{app:fixed}). This says nothing about Theorem~\ref{thm:fixed}, which uses only $\epsilon=\frac12$.
+
+With $k$ as in Theorem~\ref{thm:fixed} below, when $T<4(d+1)k^2$ inequality~\eqref{eq:nolate} with $\epsilon=\frac12$ is not available and we fall back on Lemma~\ref{lem:contract}, which loses $d\ln(2k)$; in that regime $T/d<8k^2$, so $k$ is at most the largest solution $\bar k_\beta$ below, and the loss depends only on $\eta$. For $\beta>0$ let $\bar k_\beta$ be the largest real $k\ge1$ with $\beta(k-1)\le\ln(4\sqrt2)+\ln k$ (the solution set is an interval, since the difference is convex in $k$), and put $C_\beta=\max\{37,\,9\ln(2+(\ln32+2\ln\bar k_\beta)/\beta)\}$. Write $\mathrm{LB}=\max\{A_2,A_3,\sup_{mk\le T}\mathrm{LB}_1(m,k)\}$, so that $\mathrm{LB}\le\Ms_{\mathrm{obl}}$ by Theorem~\ref{thm:lowerC}, and let $C_\eta$ be the supremum of $P/\mathrm{LB}$ over all classes and horizons (with $0/0=0$).
+
+\begin{theorem}[Fixed noise rate]\label{thm:fixed}
+For every $\eta\in(0,\frac12)$, $C_\eta\le C_{\bet}<\infty$, so $C_\eta\le37$ for $\eta\le0.2285$, and $C_\eta=O(L/\ln L)$ as $\eta\to\frac12$, where $L=\ln(1/\lam)$. Hence for every class $\Hc$ and every $T\ge1$, with $d=\Ldim(\Hc)$ and $P=\min\{T,d+\ln G_{\Hc}(T)/\lam\}$,
+\[
+\frac{P}{C_\eta}\ \le\ \mathrm{LB}\ \le\ \Ms_{\mathrm{obl}}(\Hc,T,\eta)\ \le\ \Ms(\Hc,T,\eta)\ \le\ 5.26\,P .
+\]
+If $1\le d<T$ and $T\ge4(d+1)k^2$ with $k=\lceil(\frac12\ln(T/d)+\ln2)/\bet\rceil$, then $P\le16\,\mathrm{LB}$.
+\end{theorem}
+
+\begin{proof}[Proof of $C_\eta\le C_{\bet}$ and of the factor $16$]
+The right inequality is Theorem~\ref{thm:upper}, and for the left one we distinguish cases. If $d\ge T$ then $A_2=T/2\ge P/2$, and if $d=0$ then $P=0$. Let $1\le d<T$, $\mathcal L=\ln G(T)$ and $k$ as stated, so that $e^{-k\bet}\le\frac12\sqrt{d/T}$. \emph{Regime 1: $T\ge4(d+1)k^2$.} Let $m=\lfloor T/k\rfloor\ge d$. By~\eqref{eq:nolate} with $\epsilon=\frac12$, $\ln G(m)\ge\frac12\mathcal L-d\ln2$, and $\ln G(m)\ge d\ln2$ (since $m\ge d$ and $G(m)=2^m$ for $m\le d$). The correction term of Theorem~\ref{thm:lowerC} is then at most $\frac12\sqrt{d/T}\sqrt{m/d}\ln G(m)\le\frac12\ln G(m)$, using $d\ln2\le\ln G(m)$, so $\mathrm{LB}_1(m,k)\ge\ln G(m)/(2\lam)$. If $\mathcal L\ge4d\ln2$ this is at least $\mathcal L/(8\lam)$, and with $A_2=d/2$ we get $\mathrm{LB}\ge\frac18\max\{d,\mathcal L/\lam\}\ge P/16$. If $\mathcal L<4d\ln2$ then $P<d(1+4\ln2/\lam)$ while the lower bound is at least $d\max\{\frac12,\frac{\ln2}{2\lam}\}$, a ratio of at most $10$. \emph{Regime 2: $T<4(d+1)k^2$.} Then $T/d<8k^2$, and $k<1+(\frac12\ln(T/d)+\ln2)/\bet$ forces $\bet(k-1)<\ln(4\sqrt2)+\ln k$, so $k\le\bar k_{\bet}$ and $\ln(4T/d)<\ln32+2\ln\bar k_{\bet}$. Lemma~\ref{lem:short}, which combines Lemma~\ref{lem:contract}, Theorem~\ref{thm:lowerC} at $k$ or at $k_1=\lceil1/\bet\rceil$, and the terms $A_2$ and $A_3$, gives $P/\mathrm{LB}\le\max\{37,9\ln(2+\ln(4T/d)/\bet)\}$, which is at most $C_{\bet}$. The value $37$ for $\eta\le0.2285$ is checked in Appendix~\ref{app:fixed}.\looseness=-1
+\end{proof}
+
+\paragraph{The order $L/\ln L$ (proof sketch).} Lemma~\ref{lem:adcontract} with $\alpha=\ln(q/2)/\ln(T/d)$, $m_0=d(q+1)-1$ and $\nu=1$ gives $\ln G((2d+1)q+d-1)\ge\alpha\ln G(T)$, with no additive loss, whenever $q\ge3$ and $T-d+1\ge2dq$ (Corollary~\ref{cor:holder}). With $k=\lceil(\ln\frac1\theta+\frac12\ln(3q))/\bet\rceil$ repetitions per level, Theorem~\ref{thm:lowerC} turns this into $P/\mathrm{LB}\le2+\ln(T/d)/((1-\theta)\ln(q/2))$ (Theorem~\ref{thm:holderLB}). Write $y=\lam T/d$, so that $\ln(T/d)=L+\ln y$. If $y\le L/\ln L$, a shattered tree of depth $d$ gives $P/\mathrm{LB}=O(y)$. For larger $y$, a choice of $q$ of order $y/\ln y$ is admissible and gives $P/\mathrm{LB}=O(L/\ln L)$ (Appendix~\ref{app:fixed}).
+
+By Proposition~\ref{prop:necessity}(b) in Section~\ref{sec:necessity}, $C_\eta$ is at least of order $L/\ln L$ for $L\ge3$, so the order in Theorem~\ref{thm:fixed} is optimal. The same holds for the least factor $c_\eta$ with $\Ms_{\mathrm{obl}}\ge P/c_\eta$ for every class and horizon, since $c_\eta\le C_\eta$ and the proposition bounds $c_\eta$ from below. In words, at each fixed $\eta$ the theorem determines $\Ms$ for every class and every horizon up to a factor depending only on $\eta$: the best learner pays between $1/C_\eta$ and $5.26$ times the noiseless cost $d$ plus the information cost $\ln G(T)/\lam$, capped at $T$. The proved bound $C_{\bet}$ is at most $105.9$ at $\eta=0.49$. A numerical evaluation of the bounds used in the proofs gives much smaller values, $C_\eta\le6.44$, $9.26$, $12.49$ and $17.32$ at $\eta=0.1$, $0.3$, $0.45$ and $0.49$; these four values are upper bounds from a cell-by-cell evaluation of the bounds in the proofs (Appendix~\ref{app:numerics}), not closed-form theorems.
+\subsection{Standard classes}\label{sec:consequences}
+
+\begin{corollary}[Standard regimes]\label{cor:regimes}
+Let $\eta\in(0,\frac12)$.
+\begin{enumerate}\tightlist
+\item[(a)] If $3\le|\Hc|<\infty$, $\sigma=\sep(\Hc)$ and $T\ge\sigma\max\{1,\lceil(\frac12\ln\frac{\sigma\ln2}{\ln|\Hc|}+\ln\ln|\Hc|)/\bet\rceil\}$, then $(\ln|\Hc|-1)/\lam\le\Ms_{\mathrm{obl}}\le\Ms\le\ln|\Hc|/\kap$. The threshold for $T$ depends only on $\Hc$ and $\eta$.
+\item[(b)] If $\Hc$ is infinite with $d=\Ldim(\Hc)<\infty$, then $\Ms=\Theta_\eta(\ln G_{\Hc}(T))$ as $T\to\infty$, where $\ln G_{\Hc}(T)$ lies between $\ln(T+1)$ and $d\ln(eT/d)$; $\Hc_d$ and the cube on $d$ points together with the singletons of an infinite domain, both of Littlestone dimension $d$, attain the two ends.
+\end{enumerate}
+\end{corollary}
+
+\noindent\emph{Proof: Appendix~\ref{app:consequences}.} Part (a) is Theorem~\ref{thm:lowerC} at $m=\sep(\Hc)$, where $G=|\Hc|$, together with the mixture bound, and part (b) is Theorem~\ref{thm:fixed} with the bounds $T+1\le G_{\Hc}(T)\le\sum_{i\le d}\binom Ti$. If $\Ldim(\Hc)=\infty$, the averaging argument of \citet{BPS09} and random guessing give $\Ms=\Ms_{\mathrm{obl}}=T/2$ for every $T$ and $\eta$.
+\section{Noise rates near one half}\label{sec:necessity}
+
+The factor $C_\eta$ of Theorem~\ref{thm:fixed} grows as $\eta\to\frac12$, and growth of order $L/\ln L$ is unavoidable, because $P$ itself is too large for some classes. On the class $\Hc_D$ of indicators of sets of at most $D$ points of an infinite domain, a learner that never forms a posterior over the class does better. For an integer $n\ge1$, the threshold learner $\mathrm{THR}(n)$ keeps, for every point $z$, the net count $S_z$ of noisy labels $1$ minus noisy labels $0$ seen at $z$, and predicts $\ind[S_{x_t}\ge n]$.
+
+\begin{proposition}[Necessity]\label{prop:necessity}
+Let $D,T\ge1$, $\eta\in(0,\frac12)$ and $s=1-2\eta$.
+\begin{enumerate}\tightlist
+\item[(a)] With $n$ chosen as a function of $\lam T/D$, $\mathrm{THR}(n)$ gives $\Ms(\Hc_D,T,\eta)\le D(1-\eta)/s^2+(D/\lam)\bigl(1+\ln^+\frac{\lam T}D\bigr)$.
+\item[(b)] If $L=\ln(1/\lam)\ge3$, $y=L+2\ln L$ and $T=D\lceil y/\lam\rceil$, then $P/\Ms(\Hc_D,T,\eta)\ge(L+\ln y)/(2.39+\ln y)$. Hence every factor $c$ with $\Ms_{\mathrm{obl}}\ge P/c$ for all classes and horizons is at least $(L+\ln y)/(2.39+\ln y)$, which is of order $L/\ln L$ and tends to infinity as $\eta\to\frac12$.
+\end{enumerate}
+\end{proposition}
+
+\noindent\emph{Proof: Appendix~\ref{app:horizon}.} The learner gains over $P$ through the choice of threshold. A point outside the target set causes a false positive only after its count climbs to $n$ against the drift, which happens at rate about $r^{-n}$ per round, where $r=\frac{1-\eta}\eta$, while a target point costs about $n/s$ rounds before its count passes $n$. Balancing gives $n\approx\ln(\lam T/D)/\ln r$, so the bound involves $\ln(\lam T/D)$ in place of the $\ln(T/D)$ in $\ln G(T)$, that is, the growth at a horizon of about $\lam T$ in place of $T$. Two potentials, whose expected change per round is known exactly, bound the false positives and the misses (Theorem~\ref{res:E1}).
+
+\paragraph{Lower bound at the shorter horizon.} Write $T_\lambda=\lceil\min\{1,\lam\}T\rceil$ and $P_\lambda=\min\{T,d+\ln G(T_\lambda)/\lam\}$, the quantity $P$ with the growth taken at depth $T_\lambda$. Since $G$ is nondecreasing, $P_\lambda\le P$, and against $P_\lambda$ the lower bound holds with a factor that does not depend on $\eta$.
+
+\begin{corollary}[Lower bound in terms of $P_\lambda$]\label{cor:Plambda}
+For every class $\Hc$, every $T\ge1$ and every $\eta\in(0,\frac12)$, $\Ms_{\mathrm{obl}}(\Hc,T,\eta)\ge\mathrm{LB}\ge P_\lambda/37$.
+\end{corollary}
+
+\noindent\emph{Proof: Appendix~\ref{app:horizon}.} For $\lam\ge1$ we have $P_\lambda=P$, and the bound is Theorem~\ref{thm:fixed}. For $\lam<1$ the horizon $T$ is about $T_\lambda/\lam$, so it pays for the repetitions that Theorem~\ref{thm:lowerC} needs, of order $\ln q/\lam$ per level. Corollary~\ref{cor:holder} applied at depth $T_\lambda$ then gives a ratio $P_\lambda/\mathrm{LB}$ that does not grow as $\lam\to0$.
+
+\paragraph{Open problem.} On $\Hc_D$ we have $\Ms\le11.2\,P_\lambda$ for all $D$, $T$ and $\eta$ (Lemma~\ref{lem:HDPlambda}), while by Proposition~\ref{prop:necessity}(b) the ratio $P/\Ms$ is unbounded on $\Hc_D$ as $\eta\to\frac12$, so no mistake bound of order $P$ can give this. With Corollary~\ref{cor:Plambda}, $P_\lambda/37\le\Ms\le11.2\,P_\lambda$ on $\Hc_D$, and only the upper bound is open in general. Is there an absolute constant $C$ with $\Ms(\Hc,T,\eta)\le C\,P_\lambda$ for every class, horizon and noise rate? We do not know whether it holds for the class of indicators of rows and columns of $\mathbb N^2$.
+
+We have not optimized the constants $2.5$ and $5.26$ of Theorem~\ref{thm:upper}. The learners mix over a smallest cover and are not efficient in general, and efficiency is not expected for every class, since the Littlestone dimension cannot be approximated in polynomial time under the randomized exponential time hypothesis \citep{MR17}, and randomized learners that access a class only through an ERM oracle, with finitely many oracle calls, can be forced to make $\Omega(2^d)$ mistakes even without noise \citep[Theorem~3.1]{AHR25}. On $\Hc_D$, by contrast, the threshold learner of Proposition~\ref{prop:necessity} is efficient.
+\begin{thebibliography}{99}\small
+\bibitem[Angluin and Laird(1988)]{AnL88} D.~Angluin and P.~Laird. Learning from noisy examples. \emph{Machine Learning}, 2(4):343--370, 1988. doi:10.1007/BF00116829.
+\bibitem[Attias et~al.(2025)Attias, Hanneke, and Ramaswami]{AHR25} I.~Attias, S.~Hanneke and A.~Ramaswami. Tradeoffs between mistakes and ERM oracle calls in online and transductive online learning. In \emph{Advances in Neural Information Processing Systems 38 (NeurIPS)}, 2025. arXiv:2506.00135.
+\bibitem[Auer and Long(1999)]{AL99} P.~Auer and P.~M. Long. Structural results about on-line learning models with and without queries. \emph{Machine Learning}, 36(3):147--181, 1999. doi:10.1023/A:1007614417594.
+\bibitem[Ben-David et~al.(2009)Ben-David, P{\'a}l, and Shalev-Shwartz]{BPS09} S.~Ben-David, D.~P\'al and S.~Shalev-Shwartz. Agnostic online learning. In \emph{Proceedings of the 22nd Annual Conference on Learning Theory (COLT)}, 2009.
+\bibitem[Bhaskar(2021)]{Bha21} S.~Bhaskar. Thicket density. \emph{Journal of Symbolic Logic}, 86(1):110--127, 2021. doi:10.1017/jsl.2020.55. arXiv:1702.03956.
+\bibitem[Diakonikolas et~al.(2025)Diakonikolas, Kontonis, Tzamos, and Zarifis]{DKTZ24} I.~Diakonikolas, V.~Kontonis, C.~Tzamos and N.~Zarifis. Online linear classification with Massart noise. In \emph{Proceedings of the 42nd International Conference on Machine Learning (ICML)}, PMLR 267:13679--13692, 2025. arXiv:2405.12958.
+\bibitem[Filmus et~al.(2025)Filmus, Hanneke, Mehalel, and Moran]{FHMM23} Y.~Filmus, S.~Hanneke, I.~Mehalel and S.~Moran. Optimal prediction using expert advice and randomized Littlestone dimension. \emph{SIAM Journal on Computing}, 54(5):1386--1425, 2025. doi:10.1137/23M159915X. arXiv:2302.13849.
+\bibitem[Gu and Xu(2023)]{GX23} Y.~Gu and Y.~Xu. Optimal bounds for noisy sorting. In \emph{Proceedings of the 55th Annual ACM Symposium on Theory of Computing (STOC)}, pages 1502--1515, 2023. doi:10.1145/3564246.3585131. arXiv:2302.12440.
+\bibitem[Hellman and Raviv(1970)]{HR70} M.~E.~Hellman and J.~Raviv. Probability of error, equivocation, and the Chernoff bound. \emph{IEEE Transactions on Information Theory}, IT-16(4):368--372, 1970. doi:10.1109/TIT.1970.1054466.
+\bibitem[Kelly(1956)]{Kel56} J.~L.~Kelly, Jr. A new interpretation of information rate. \emph{Bell System Technical Journal}, 35(4):917--926, 1956. doi:10.1002/j.1538-7305.1956.tb03809.x.
+\bibitem[Koolen and van Erven(2015)]{KvE15} W.~M.~Koolen and T.~van Erven. Second-order quantile methods for experts and combinatorial games. In \emph{Proceedings of the 28th Conference on Learning Theory (COLT)}, PMLR 40:1155--1175, 2015. arXiv:1502.08009.
+\bibitem[Koolen et~al.(2016)Koolen, Gr{\"u}nwald, and van Erven]{KGvE16} W.~M.~Koolen, P.~Gr\"unwald and T.~van Erven. Combining adversarial guarantees and stochastic fast rates in online learning. In \emph{Advances in Neural Information Processing Systems 29 (NeurIPS)}, 2016. arXiv:1605.06439.
+\bibitem[Littlestone(1988)]{Lit88} N.~Littlestone. Learning quickly when irrelevant attributes abound: a new linear-threshold algorithm. \emph{Machine Learning}, 2(4):285--318, 1988. doi:10.1023/A:1022869011914.
+\bibitem[Littlestone and Warmuth(1994)]{LW94} N.~Littlestone and M.~K.~Warmuth. The weighted majority algorithm. \emph{Information and Computation}, 108(2):212--261, 1994. doi:10.1006/inco.1994.1009.
+\bibitem[Liu et~al.(2024)Liu, Attias, and Roy]{LAR24} Z.~Liu, I.~Attias and D.~M.~Roy. Sequential probability assignment with contexts: minimax regret, contextual Shtarkov sums, and contextual normalized maximum likelihood. In \emph{Advances in Neural Information Processing Systems 37 (NeurIPS)}, 2024. arXiv:2410.03849.
+\bibitem[Manurangsi and Rubinstein(2017)]{MR17} P.~Manurangsi and A.~Rubinstein. Inapproximability of VC dimension and Littlestone's dimension. In \emph{Proceedings of the 2017 Conference on Learning Theory}, PMLR~65, pages 1432--1460, 2017.
+\bibitem[Massart and N{\'e}d{\'e}lec(2006)]{MN06} P.~Massart and \'E.~N\'ed\'elec. Risk bounds for statistical learning. \emph{The Annals of Statistics}, 34(5):2326--2366, 2006. doi:10.1214/009053606000000786.
+\bibitem[Papagiannis et~al.(2025)Papagiannis, Szpankowski, and Wu]{PSW25} N.~Papagiannis, W.~Szpankowski and C.~Wu. Online learning with nasty experts. In \emph{Proceedings of the IEEE International Symposium on Information Theory (ISIT)}, 2025. doi:10.1109/ISIT63088.2025.11195472.
+\bibitem[Rakhlin et~al.(2015)Rakhlin, Sridharan, and Tewari]{RST14} A.~Rakhlin, K.~Sridharan and A.~Tewari. Online learning via sequential complexities. \emph{Journal of Machine Learning Research}, 16(6):155--186, 2015. arXiv:1006.1138.
+\bibitem[Shao and Tao(2026)]{ST26} S.~Shao and D.~Tao. A sharp dynamic Haussler lemma. arXiv:2610.29898v2, 2026.
+\bibitem[Sima et~al.(2026)Sima, Papagiannis, Wu, and Szpankowski]{SPWS26} J.~Sima, N.~Papagiannis, C.~Wu and W.~Szpankowski. Tight bounds for online learning with adversarially corrupted experts and the limits of adaptive-rates EWA. Manuscript, 2026. \url{https://www.cs.purdue.edu/homes/spa/papers/nasty2026.pdf}.
+\bibitem[Weissman et~al.(2001)Weissman, Merhav, and Somekh-Baruch]{WMS01} T.~Weissman, N.~Merhav and A.~Somekh-Baruch. Twofold universal prediction schemes for achieving the finite-state predictability of a noisy individual binary sequence. \emph{IEEE Transactions on Information Theory}, 47(5):1849--1866, 2001. doi:10.1109/18.930923.
+\bibitem[Wu et~al.(2024)Wu, Grama, and Szpankowski]{WGS23} C.~Wu, A.~Grama and W.~Szpankowski. Robust online classification: from estimation to denoising. arXiv:2309.01698v2, 2024 (theorem numbers as in the v2 PDF). A conference version appeared at NeurIPS 2024 as ``Information-theoretic limits of online classification with noisy labels''.
+\bibitem[Wu et~al.(2026a)Wu, Grama, and Szpankowski]{WGS26} C.~Wu, A.~Grama and W.~Szpankowski. Online universal learning from information-theoretic perspective. \emph{Foundations and Trends in Communications and Information Theory}, 23(3--4):225--443, 2026. doi:10.1108/ftcit-09-2025-0149. Chapter~10, online learning with noisy labels; proposition numbers as in the preprint, \url{https://www.cs.purdue.edu/homes/spa/papers/fnt25.pdf}.
+\bibitem[Wu et~al.(2026b)Wu, Grama, and Szpankowski]{WGS23v3} C.~Wu, A.~Grama and W.~Szpankowski. Robust online denoising: sharp Hellinger and margin rates. arXiv:2309.01698v3, 15 December 2026. Substantially revised version of \emph{Robust online classification: from estimation to denoising}.
+\bibitem[Wu and Szpankowski(2026)]{WS26} C.~Wu and W.~Szpankowski. Tight stochastic sequential covers for general VC classes with unknown i.i.d.\ features. arXiv:2611.00788, 2026.
+\end{thebibliography}
+\section*{Statement on the use of AI}
+
+Large language models were used in this work for mathematics (proposing and checking proofs, constants and counterexamples), for writing, and for checking, including independent derivations and exact and floating-point computations of the stated inequalities. The authors are responsible for the correctness of every statement, proof and reference in the paper.
+\appendix
+\section{Game values}\label{app:model}
+
+Fix $\Hc$, $T$ and $\eta\in(0,\frac12)$, and write $u=(1-2\eta)^2$. In the \emph{adaptive} game the pair $(x_t,\eta_t)$ is a deterministic function of $h^\star$ and of the whole past, including the noisy labels $\tilde y_{1:t-1}$ and the learner's earlier predictions; a randomized adversary is a mixture of deterministic ones and does no better against a fixed learner. Given the history and $(x_t,\eta_t)$, the flip $\xi_t\sim\Ber(\eta_t)$ is independent of everything else. The learner knows $\Hc$, $T$ and $\eta$ (except in Corollary~\ref{cor:unknown}) and may randomize. The values $\Ms$ and $\Ms_{\mathrm{obl}}$ are as in Section~\ref{sec:setting}, and random classification noise ($\eta_t\equiv\eta$ with adaptive instances) has a value between the two. Upper bounds against adaptive adversaries use the convention that $h^\star$ is fixed before round $1$ (the adversary may know it). For a finite class, $\sep(\Hc)=\min\{m:G_{\Hc}(m)=|\Hc|\}$ is the \emph{separation depth}, the least depth of a tree that sends every function to its own leaf; then $\sep(\Hc)\le|\Hc|-1$ by Lemma~\ref{lem:growth}(iv). We write $S(D,m)=\sum_{i\le\min\{D,m\}}\binom mi$, $s=1-2\eta$, $r=\frac{1-\eta}\eta$ and $a=\ln r$, so that $\lam=sa$.
+
+\par\vspace{0pt plus 4\baselineskip}\penalty-300\vspace{0pt plus -4\baselineskip}\paragraph{Notation.}
+\begin{center}\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+$G_{\Hc}(m)$ & Littlestone growth (Definition~\ref{def:growth})\\
+$\kap$, $\lam$, $\bet$ & $\KL(\Ber(1-\eta)\|\Ber(\frac12))$, $\KL(\Ber(1-\eta)\|\Ber(\eta))$, $-\ln(2\sqrt{\eta(1-\eta)})$\\
+$s$, $r$, $a$, $u$ & $1-2\eta$, $\frac{1-\eta}\eta$, $\ln r$, $s^2$\\
+$P$, $P_\lambda$, $T_\lambda$ & $\min\{T,d+\ln G(T)/\lam\}$, the same at depth $T_\lambda=\lceil\min\{1,\lam\}T\rceil$ (Section~\ref{sec:necessity})\\
+$\mathrm{LB}_1(m,k)$, $A_2$, $A_3$ & the three bounds of Theorem~\ref{thm:lowerC}\\
+$\mathrm{LB}$ & $\max\{A_2,A_3,\sup_{mk\le T}\mathrm{LB}_1(m,k)\}\le\Ms_{\mathrm{obl}}$\\
+$\sep(\Hc)$ & separation depth of a finite class\\
+$C_\eta$, $C_\beta$, $\bar k_\beta$ & $\sup P/\mathrm{LB}$ and its bound in Theorem~\ref{thm:fixed} (Section~\ref{sec:fixed})\\
+$\Hc_D$ & indicators of sets of at most $D$ points of an infinite domain\\
+$\mathcal C_d$ & the cube on $d$ points with the singletons (Appendix~\ref{app:Hd})\\
+\bottomrule
+\end{tabular}
+\end{center}
+\section{Proofs on growth and covers}\label{app:growth}
+
+\begin{lemma}[Divergences]\label{lem:const}
+For $\eta\in(0,\frac12)$, with $u=s^2=(1-2\eta)^2$, $r=\frac{1-\eta}\eta$, $\lambda=\lam$ and $\beta=\bet$:
+(a) $u/2\le\kap\le u$;
+(b) $2u\le\lambda\le u/\eta$;
+(c) $2\beta<\lambda<4\beta$;
+(d) $(1-\eta)/s^2\le r/\lambda$ and $(1-\eta)/s^2\le3/\lambda+4$;
+(e) $\beta>s^2/2$;
+(f) if $\lambda<1$, that is, if $\eta>\eta_1$, where $\eta_1\in(0.17604,0.176041)$ is the root of $\lambda_\eta=1$, then $\lambda/\kap<4.3897$ and $\lambda(1-\eta)/s^2<1.9628$.
+\end{lemma}
+\begin{proof}
+(a) Pinsker's inequality gives $\kap\ge2(\tfrac12-\eta)^2=u/2$, and $\KL(P\|Q)\le\ln(1+\chi^2(P\|Q))\le\chi^2(P\|Q)=u$ for $P=\Ber(1-\eta)$ and $Q=\Ber(\tfrac12)$. (b) We have $\frac{1-\eta}\eta=\frac{1+s}{1-s}=1+\frac s\eta$, and $\ln\frac{1+s}{1-s}\ge2s$ and $\ln(1+\frac s\eta)\le\frac s\eta$ give $2s^2\le\lambda=s\ln\frac{1+s}{1-s}\le s^2/\eta$. (c) $\lambda=s\ln\frac{1+s}{1-s}=\sum_{j\ge1}\frac{2s^{2j}}{2j-1}$ and $\beta=\sum_{j\ge1}\frac{s^{2j}}{2j}$, and the ratio of the $j$-th coefficients is $\frac{4j}{2j-1}$, which equals $4$ at $j=1$ and lies in $(2,4)$ for $j\ge2$. (d) By (b), $1/s^2\le1/(\eta\lambda)$, so $(1-\eta)/s^2\le r/\lambda$. If $\eta\ge\frac14$ then $r\le3$, and if $\eta<\frac14$ then $s>\frac12$ and $(1-\eta)/s^2<4$. (e) By (c) and (b), $\beta>\lambda/4\ge s^2/2$. (f) The ratio $\lambda/\kap$ decreases in $\eta$, by step (2) of the proof of Lemma~\ref{lem:abs}, so for $\eta>\eta_1$ it is below its value $4.38961$ at $\eta_1$. Next, $1-\eta=\frac{1+s}2$ and $\ln\frac{1-\eta}\eta=2\,\mathrm{artanh}\,s$, so $\lambda(1-\eta)/s^2=(1+s)\,\mathrm{artanh}(s)/s=(1+s)\sum_{k\ge0}s^{2k}/(2k+1)$, which increases in $s$ and so decreases in $\eta$; for $\eta>\eta_1$ it is therefore below its value $1.96275$ at $\eta_1$, where $s_1=0.647918$.
+\end{proof}
+
+\begin{lemma}[Growth]\label{lem:growth}
+Let $\mathcal H$ be nonempty and $m\ge0$.
+\begin{enumerate}
+\item[(i)] $1\le G_{\mathcal H}(m)\le2^m$, $G$ is nondecreasing in $m$ and in the class; $G_{\mathcal H}(m)=2^m$ if and only if $m\le\Ldim(\mathcal H)$.
+\item[(ii)] There is a tree of depth $m$ with exactly $G_{\mathcal H}(m)$ realizable paths, and no tree of depth $m$ has more.
+\item[(iii)] If $d=\Ldim(\mathcal H)<\infty$ then $G_{\mathcal H}(m)\le\sum_{i\le d}\binom mi$ (the sequential Sauer--Shelah lemma of \citet[Eq.~(9)]{RST14}; \citet[Theorem~4.1]{Bha21} proves it for his thicket shatter function).
+\item[(iv)] $G_{\mathcal H}(m)\ge\min\{|\mathcal H|,m+1\}$. If $\mathcal H$ is finite then $G_{\mathcal H}(m)\le|\mathcal H|$, with equality for $m\ge|\mathcal H|-1$.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+(i) The bounds and monotonicity follow by induction on $m$ from the recursion. $G(\mathcal H,m)=2^m$ iff some $x$ has $G(\mathcal H_{x,0},m-1)=G(\mathcal H_{x,1},m-1)=2^{m-1}$, which is the definition of a shattered tree of depth $m$.
+
+(ii) Induction on $m$: take $x$ attaining the maximum at the root and attach to each child $b$ a tree for $\mathcal H_{x,b}$ with $G(\mathcal H_{x,b},m-1)$ realizable paths (any tree if $\mathcal H_{x,b}=\emptyset$). Realizable paths through child $b$ are exactly the realizable paths of that subtree for $\mathcal H_{x,b}$. Conversely, for any tree the realizable paths through the two children of the root are realizable paths of the subtrees for $\mathcal H_{x,0}$ and $\mathcal H_{x,1}$, so by induction no tree has more than $G_{\mathcal H}(m)$ realizable paths.
+
+(iii) Let $S(d,m)=\sum_{i\le d}\binom mi$. We show $G(\mathcal H',m)\le S(\Ldim\mathcal H',m)$ by induction on $m$; $m=0$ is clear. Let $x$ attain the maximum and $d=\Ldim\mathcal H'$. If one part is empty, the bound follows from $\Ldim(\mathcal H'_{x,b})\le d$ and monotonicity of $S$. If both parts are nonempty, they cannot both have Littlestone dimension $d$, since $x$ at the root above two shattered depth-$d$ trees is a shattered depth-$(d+1)$ tree. So one part has dimension at most $d-1$ and $G(\mathcal H',m)\le S(d,m-1)+S(d-1,m-1)=S(d,m)$.
+
+(iv) We show $G(\mathcal H',m)\ge\min\{|\mathcal H'|,m+1\}$ by induction on $m$; the case $m=0$ reads $1\ge1$. The case $|\mathcal H'|=1$ is immediate ($G=1$). If $|\mathcal H'|\ge2$ pick $x$ splitting $\mathcal H'$ into nonempty parts of sizes $a,b$ (possibly infinite) with $a+b=|\mathcal H'|$. By induction $G\ge\min\{a,m\}+\min\{b,m\}\ge\min\{a+b,m+1\}$. For finite $\mathcal H$, distinct realizable paths of a tree have distinct witnesses, so $G\le|\mathcal H|$; and if $m\ge|\mathcal H|-1$, induction on $|\mathcal H'|$ gives $G(\mathcal H',m)=|\mathcal H'|$, because a splitting $x$ yields parts of sizes $a,b\le|\mathcal H'|-1$ and $m-1\ge|\mathcal H'|-2\ge\max\{a,b\}-1$.
+\end{proof}
+
+\begin{proof}[Proof of Lemma~\ref{lem:cover}]
+Let $C(\Hc',m)$ be the least size, so that $C(\Hc',0)=1$ for nonempty $\Hc'$ and $C(\emptyset,m)=0$, and induct on $m$. \emph{Lower bound.} Let $x^\star$ attain the maximum in $G(\Hc',m)$, let $\mathcal F$ be a cover and $\mathcal F_b=\{f:f(x^\star)=b\}$. For $h\in\Hc'_{x^\star,b}$ and any $x_{2:m}$, the cover property on $(x^\star,x_{2:m})$ gives $f\in\mathcal F_b$ that agrees with $h$, so the maps $x_{2:m}\mapsto f(x^\star,x_{2:m})$, $f\in\mathcal F_b$, cover $\Hc'_{x^\star,b}$ at depth $m-1$. Hence $|\mathcal F|=|\mathcal F_0|+|\mathcal F_1|\ge G(\Hc'_{x^\star,0},m-1)+G(\Hc'_{x^\star,1},m-1)=G(\Hc',m)$. \emph{Upper bound.} Let $N=G(\Hc',m)$ and index the experts by $[N]$. For each $x$ let $a_b(x)=G(\Hc'_{x,b},m-1)$, so $a_0(x)+a_1(x)\le N$, and let $\mathcal F_{x,b}$ be a depth-$(m-1)$ cover of $\Hc'_{x,b}$ of size $a_b(x)$. Split $[N]$ into disjoint sets $S_0(x),S_1(x)$ with $|S_b(x)|\ge a_b(x)$, which is possible since $a_0(x)+a_1(x)\le N$, and give the members of $\mathcal F_{x,b}$ distinct indices in $S_b(x)$. Expert $j$ predicts $b$ in round $1$ on instance $x$ if $j\in S_b(x)$, and afterwards plays the member of $\mathcal F_{x,b}$ assigned to index $j$, or predicts $0$ forever if no member is assigned to $j$. Given $h$ and $x_{1:m}$, the member of $\mathcal F_{x_1,h(x_1)}$ that agrees with $h$ on $x_{2:m}$ has an index that agrees with $h$ in all $m$ rounds.
+\end{proof}
+\section{Proofs of the upper bounds}\label{app:upper}
+
+\paragraph{The mixture.} In the proof of the second term of Theorem~\ref{thm:upper}, let $w_{j,t}$ be the posterior weights, $w_t(y)=\sum_jw_{j,t}\ind[f_j(x_{1:t})=y]$ the posterior mass of the label $y$ (ties to $0$ in the prediction), so that $P_t(y)=\eta+(1-2\eta)w_t(y)$, and let $\varepsilon_t$ be the conditional expectation of the $t$-th term of the pathwise regret, which is $\varepsilon(\eta_t)$ of~\eqref{eq:round} at $q=P_t(h^\star(x_t))\in[\eta,1-\eta]$. Each term of the regret is at most $\ln\frac{1-\eta}\eta$ in absolute value, and the proof gives
+\begin{equation}\label{eq:budget}
+\E\sum_{t\le T}\varepsilon_t\le\ln N,\qquad N=G_{\Hc}(T).
+\end{equation}
+
+The argument uses about the adversary only that $x_t$ and $\eta_t$ are fixed before the flip of the round, so it holds against adversaries that see the true labels and all earlier flips.
+
+\subsection*{The hybrid learner and its two sub-learners}\label{sec:hybrid}
+Assume $1\le d=\Ldim(\mathcal H)<\infty$ and put $\bar d=d+2$. A round is a \emph{flip} if $\tilde y_t\ne h^\star(x_t)$.
+
+\paragraph{A weighted majority of SOA experts.} Each expert runs the SOA but may deviate from its major move at the shown rounds marked by its flip bits; the expert whose bits mark exactly the rounds where the target's label is the minor move errs only on rounds whose label is flipped. Let $0<\omega<1$ and $0<p<\frac{1-\omega}2$ and put $A=\ln\frac{2(1-p)}{1+\omega}>0$. The learner $\mathsf{MWM}(\omega,p)$ keeps one expert for every sequence $\iota\in\{0,1\}^{\mathbb N}$ of flip bits, with the prior $\mu$ under which the bits are independent $\mathrm{Ber}(p)$. The states of the experts change only on the \emph{shown} rounds, which are the rounds in which $\mathsf{MWM}$ itself errs, but $\mathsf{MWM}$ votes in every round: on a round that is not shown, each expert makes the tentative prediction that it would make if the round were its next shown round, by the rule below, and its state stays as it is.
+
+An expert keeps a version space $V_\iota\subseteq\mathcal H$, initially $\mathcal H$, and a counter $L_\iota$, initially $0$. On its $j$-th shown round, with instance $x$, it computes $\sigma=\arg\max_b\Ldim((V_\iota)_{x,b})$ with $\Ldim(\emptyset)=-1$ and ties to $0$; it predicts $1-\sigma$ and increases $L_\iota$ if $\iota_j=1$, $L_\iota<d$ and $(V_\iota)_{x,1-\sigma}\ne\emptyset$, and it predicts $\sigma$ otherwise; then it replaces $V_\iota$ by $(V_\iota)_{x,e}$ for its own prediction $e$.
+
+After $j$ shown rounds the weight of $\iota$ is $\omega^{m_j(\iota)}$, where $m_j(\iota)$ is the number of its mistakes on shown rounds, and $\mathsf{MWM}$ predicts the majority vote of the experts' predictions for the current round, where expert $\iota$ has weight $\mu(\iota)\omega^{m_j(\iota)}$, with ties to $1$. Only $\iota_{1:j+1}$ matters after $j$ shown rounds, so every sum is finite.
+
+\begin{lemma}[{Weighted majority of SOA experts; cf.\ \citet[Theorem~4.4]{AL99}}]\label{lem:mwm}
+Let $d=\Ldim(\mathcal H)<\infty$. On every sequence of instances and labels, chosen adaptively or not, and for every $h\in\mathcal H$, $\mathsf{MWM}(\omega,p)$ makes at most $c_1K_h+c_2d$ mistakes, where $K_h$ is the number of rounds in which $h$ disagrees with the label, $c_1=\ln(1/\omega)/A$ and $c_2=\ln\frac{1-p}p/A$. For $\omega=\frac1{100}$ and $p=\frac13$, $c_1\le16.5814$ and $c_2\le2.4958$.
+\end{lemma}
+\begin{proof}
+No version space $V_\iota$ becomes empty: if $V\ne\emptyset$ then $V_{x,\sigma}\ne\emptyset$ because $\sigma$ maximises $\Ldim$ and $\Ldim(\emptyset)=-1$, and a flip moves to a nonempty part. Fix $h$ and the run. Let $V^h_j$ be the set of functions that agree with $h$ on the first $j-1$ shown instances, and let $\iota^h_j=1$ if and only if the maximiser $\sigma$ of $\Ldim((V^h_j)_{x,b})$ at the $j$-th shown instance $x$ differs from $h(x)$. By induction the expert $\iota^h$ has $V_{\iota^h}=V^h_j\ni h$ at its $j$-th shown round and predicts $h(x)$ there. At a flip the part that contains $h$ is not the maximiser, and the two parts of $V^h_j$ cannot both have dimension $\Ldim(V^h_j)$, because a root above two shattered trees of that depth is a deeper shattered tree; so a flip lowers $\Ldim(V^h_j)$ by at least one, and since this dimension starts at $d$ and stays at least $0$ the expert $\iota^h$ flips at most $d$ times, so the condition $L_\iota<d$ never stops $\iota^h$ from flipping.
+
+Let $W_j=\sum_\iota\mu(\iota)\omega^{m_j(\iota)}$, so $W_0=1$. In a shown round the experts that voted for the wrong prediction of $\mathsf{MWM}$ carry at least half of the weight and all of them err, so $W_{j+1}\le\frac{1+\omega}2W_j$. After $M$ shown rounds, every $\iota$ with $\iota_{1:M}=\iota^h_{1:M}$ behaves as $\iota^h$ on all of them and so errs at most $K_h$ times; these sequences have $\mu$-mass $p^L(1-p)^{M-L}$ with $L\le d$ the number of ones in $\iota^h_{1:M}$. Hence $p^L(1-p)^{M-L}\omega^{K_h}\le W_M\le(\frac{1+\omega}2)^M$, that is, $M\ln\frac2{1+\omega}\le L\ln\frac1p+(M-L)\ln\frac1{1-p}+K_h\ln\frac1\omega$, which rearranges to $MA\le L\ln\frac{1-p}p+K_h\ln\frac1\omega\le d\ln\frac{1-p}p+K_h\ln\frac1\omega$.
+\end{proof}
+
+\paragraph{The hybrid learner.} Fix $\delta\in(0,\tfrac12]$ and put $\Delta=(1-2\eta)\delta$, $\Lambda_\delta=\KL(\Ber(1-\eta)\|\Ber(\eta+\Delta))$ and $\Gamma_\delta=\KL(\Ber(1-\eta)\|\Ber(1-\eta-\Delta))$. The learner runs the Bayes mixture with posterior label masses $w_t(y)$ on every round. A round is \emph{confident} if $\max_yw_t(y)\ge1-\delta$, and then the learner predicts the label of larger mass; every other round is \emph{unconfident}, and then the learner predicts what a learner $\mathsf A$ predicts, where $\mathsf A$ is fed only the unconfident rounds $(x_t,\tilde y_t)$. Whether a round is confident depends only on $x_{1:t}$ and $\tilde y_{1:t-1}$, so it is decided before $\tilde y_t$ is drawn. Let $M_C$ be the number of confident rounds with a mistake, $M_U$ the number of unconfident rounds with a mistake and $N_U$ the number of unconfident rounds.
+
+\begin{lemma}[Log-loss inequality]\label{lem:budget}
+For every $\delta\in(0,\tfrac12]$ and every adversary, $\Lambda_\delta\,\E M_C+\Gamma_\delta\,\E N_U\le\ln N$.
+\end{lemma}
+\begin{proof}
+Let $q_t=P_t(h^\star(x_t))=\eta+(1-2\eta)w_t(h^\star(x_t))\in[\eta,1-\eta]$. By~\eqref{eq:round}, $\varepsilon_t\ge\KL(\Ber(1-\eta)\|\Ber(q_t))$, which decreases in $q_t$. On a confident round with a mistake the predicted label has mass at least $1-\delta$, so $w_t(h^\star(x_t))\le\delta$, $q_t\le\eta+\Delta$ and $\varepsilon_t\ge\Lambda_\delta$. On an unconfident round $w_t(h^\star(x_t))<1-\delta$, so $q_t<1-\eta-\Delta$ and $\varepsilon_t\ge\Gamma_\delta$. The two kinds of rounds are disjoint, both are determined by the history before the round's flip, and $\varepsilon_t\ge0$ otherwise, so $\Lambda_\delta\ind[\text{confident mistake}]+\Gamma_\delta\ind[\text{unconfident}]\le\varepsilon_t$ in every round. Sum over $t$, take expectations and use \eqref{eq:budget}, which depends only on the posterior and not on what the learner predicts.
+\end{proof}
+
+\begin{proposition}[Hybrid]\label{prop:hybrid}
+Suppose that $\mathsf A$ has the following property: for every $h\in\mathcal H$ and every sequence of rounds fed to it, with instances and observed labels chosen adaptively, $\mathsf A$ makes at most $c_2d+cF_h$ mistakes against the labels $h(x)$, where $F_h$ is the number of fed rounds whose observed label differs from $h(x)$. Then for every $\delta\in(0,\tfrac12]$ the hybrid satisfies
+\[
+\E M_T\le c_2d+\ln N\cdot\max\Bigl\{\frac1{\Lambda_\delta},\frac{c\,\eta}{\Gamma_\delta}\Bigr\}.
+\]
+For the leader learner below $c_2=1$ and $c=d+2$ (Lemma~\ref{lem:leader}). For $\mathsf{MWM}(\omega,p)$ the constant $c_2$ is that of Lemma~\ref{lem:mwm} and $c=c_1+1$, because a mistake against $h(x)$ is a mistake against the observed label unless the observed label differs from $h(x)$.
+\end{proposition}
+\begin{proof}
+Whether $t$ is unconfident is fixed before its flip, so the rounds fed to $\mathsf A$ are selected online and $\E F_U=\E\sum_t\ind[t\text{ unconfident}]\eta_t\le\eta\,\E N_U$, where $F_U$ counts the flips among them. Apply the property of $\mathsf A$ with $h=h^\star$: the fed rounds with a flip are those with $\tilde y_t\ne h^\star(x_t)$, so $M_U\le c_2d+cF_U$ and $\E M_U\le c_2d+c\eta\,\E N_U$. Hence $\E M_T=\E M_C+\E M_U\le c_2d+\bigl(\E M_C+c\eta\,\E N_U\bigr)$. Write $\E M_C+c\eta\,\E N_U=\frac1{\Lambda_\delta}\Lambda_\delta\E M_C+\frac{c\eta}{\Gamma_\delta}\Gamma_\delta\E N_U$, bound it by the larger coefficient times $\Lambda_\delta\E M_C+\Gamma_\delta\E N_U$, and apply Lemma~\ref{lem:budget}.
+\end{proof}
+
+\paragraph{The leader learner.} For a sequence of rounds let $e_h(t)$ be the number of earlier rounds in which $h$ disagrees with the observed label, $\mu_t=\min_he_h(t)$, and $\mathcal L_t=\{h:e_h(t)=\mu_t\}$, the set of \emph{leaders}, which is nonempty because the counts are integers. The leader learner predicts $\hat y_t\in\arg\max_b\Ldim(\mathcal L_t\cap\mathcal H_{x_t,b})$ with $\Ldim(\emptyset)=-1$ and ties broken by a fixed rule.
+
+\begin{lemma}[Leader learner]\label{lem:leader}
+On every sequence of instances and observed labels the leader learner makes at most $(d+1)\mu_{T+1}+d$ mistakes against the observed labels, and at most $d+(d+2)F_h$ mistakes against every $h\in\mathcal H$ that disagrees with the observed labels in $F_h$ rounds. The counts are taken over the fed rounds only and the bound is pathwise, so the fed rounds may form an arbitrary subsequence of a longer game.
+\end{lemma}
+\begin{proof}
+Put $\Phi_t=(d+1)\mu_t+d-\Ldim(\mathcal L_t)$; then $\Phi_1=0$ and $\Phi_t\ge0$. Fix a round with instance $x$ and observed label $y$. If some leader agrees with $y$, then $\mu_{t+1}=\mu_t$ and $\mathcal L_{t+1}=\mathcal L_t\cap\mathcal H_{x,y}$, because leaders that agree keep their count and every other function has count at least $\mu_t+1$; so $\Phi$ does not decrease. If in addition $\hat y_t\ne y$, then $\Ldim(\mathcal L_t\cap\mathcal H_{x,y})\le\Ldim(\mathcal L_t\cap\mathcal H_{x,\hat y_t})$ by the choice of $\hat y_t$, and the two parts cannot both have dimension $\Ldim(\mathcal L_t)$, since a root $x$ above two shattered trees of that depth is a deeper shattered tree; so $\Ldim(\mathcal L_{t+1})\le\Ldim(\mathcal L_t)-1$ and $\Phi$ rises by at least $1$. If every leader disagrees with $y$, then the part of the leaders labeled $y$ is empty, the other part is not, so $\hat y_t\ne y$, and $\mu_{t+1}=\mu_t+1$, whence $\Phi_{t+1}\ge(d+1)(\mu_t+1)+d-d\ge\Phi_t+1$ because $\Phi_t\le(d+1)\mu_t+d$. So $\Phi$ never decreases and every mistake against the observed label raises it by at least $1$; the number of such mistakes is at most $\Phi_{T+1}\le(d+1)\mu_{T+1}+d$. Now $\mu_{T+1}\le e_h(T+1)=F_h$, and a mistake against $h$ is a mistake against the observed label or a round in which $h$ disagrees with it, so the learner errs against $h$ at most $(d+1)F_h+d+F_h$ times.
+\end{proof}
+
+\begin{lemma}[Constants]\label{lem:abs}
+Let $\delta\in(0,\tfrac12]$, $\Delta=(1-2\eta)\delta$ and $v=\Delta/\eta$.
+\begin{enumerate}\tightlist
+\item[(a)] $\Lambda_\delta\le\lam$ and $\Lambda_\delta\ge\lam-\ln(1+v)-\eta$; if $\Delta\ge4\eta$ then $\Gamma_\delta\ge\eta(v-\ln(1+v))\ge\Delta/2$.
+\item[(b)] Let $1\le d<\infty$, $\bar d=d+2$ and $\eta\le\eta_d=1/(100{\bar d}^3)$, and take $v=2\bar d\lam$. Then $v\ge4$, $\eta v\le(1-2\eta)/2$ and $\ln(1+v)+\eta\le\lam/2$.
+\item[(c)] With $c=17.5814$, for every $\eta\in(0,\tfrac12)$,
+\[
+\min\Bigl\{\frac\lam\kap,\ \inf_{0<\delta\le1/2}\max\Bigl\{\frac\lam{\Lambda_\delta},\ \frac{c\eta\lam}{\Gamma_\delta}\Bigr\}\Bigr\}\ \le\ 5.26 .
+\]
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+(a) $\Lambda_\delta$ is the value at $q=\eta+\Delta\ge\eta$ of the function $q\mapsto\KL(\Ber(1-\eta)\|\Ber(q))$, which decreases on $(0,1-\eta]$, and $\lam$ is its value at $q=\eta$. Write $L=\ln\frac{1-\eta}\eta$. Then $(1-\eta)\ln\frac{1-\eta}{\eta(1+v)}=(1-\eta)(L-\ln(1+v))$ and $\eta\ln\frac\eta{1-\eta-\Delta}\ge\eta\ln\eta=-\eta L-\eta\ln\frac1{1-\eta}\ge-\eta L-\frac{\eta^2}{1-\eta}\ge-\eta L-\eta$; add and use $(1-\eta)L-\eta L=\lam$. For $\Gamma_\delta$, $(1-\eta)\ln\frac{1-\eta}{1-\eta-\Delta}\ge(1-\eta)\bigl(1-\frac{1-\eta-\Delta}{1-\eta}\bigr)=\Delta$ and $\eta\ln\frac\eta{\eta+\Delta}=-\eta\ln(1+v)$, so $\Gamma_\delta\ge\eta\,(v-\ln(1+v))\ge\eta v/2=\Delta/2$, since $v-\ln(1+v)\ge v/2$ for $v\ge4$ (true at $v=4$ because $2\ge\ln5$, and $v/2-\ln(1+v)$ increases for $v\ge1$).
+
+(b) Since $\eta\le\eta_d\le1/2700$ and $\ln(1-\eta)\ge-2\eta$, $\lam\ge(1-2\eta)(\ln\frac1\eta-2\eta)\ge\ln\frac1\eta-2\eta\ln\frac1\eta-2\eta$. The function $\eta\ln\frac1\eta$ increases on $(0,1/e)$, so at $\eta_d$ the loss is at most $2\eta_d\ln\frac1{\eta_d}+2\eta_d<0.007$ and $\lam\ge\ln(100{\bar d}^3)-0.007\ge x_0:=4.59+2.99\ln \bar d$. Hence $v=2\bar d\lam\ge6x_0>4$. Next, $\eta\lam\le\eta\ln\frac1\eta\le\eta_d\ln\frac1{\eta_d}$ gives $\eta v\le\frac{2(\ln100+3\ln \bar d)}{100{\bar d}^2}\le0.0177<\frac{1-2\eta}2$. Finally, $g(x)=x/2-\ln(1+2\bar dx)$ has derivative $\frac12-\frac{2\bar d}{1+2\bar dx}\ge0$ for $x\ge2$, so $g(\lam)\ge g(x_0)$. Using $\ln(1+a)\le\ln a+1/a$,
+\[
+g(x_0)\ge1.6018+0.495\ln \bar d-\ln(4.59+2.99\ln \bar d)-\frac1{2\bar dx_0}=:\tilde g(\bar d)-\frac1{2\bar dx_0}.
+\]
+The derivative of $\tilde g$ is $\frac1{\bar d}\bigl(0.495-\frac{2.99}{4.59+2.99\ln \bar d}\bigr)>0$ for $\bar d\ge2$, and $\tilde g(3)\ge0.0819$, while $\frac1{2\bar dx_0}\le\frac1{6\cdot7.87}<0.0212$ and decreases in $\bar d$; hence $g(\lam)\ge0.0607>\eta$.
+
+(c) Four monotonicity facts reduce the claim to a finite computation. With $s=1-2\eta$ we have $\lam=\sum_{k\ge1}2s^{2k}/(2k-1)$ and $\kap=\sum_{k\ge1}s^{2k}/(2k(2k-1))$, two series with positive coefficients in $s$. (1) Hence $\lam$ and $\kap$ decrease in $\eta$. (2) $\lam/\kap$ decreases in $\eta$: the ratio of the coefficients is $4k$, which increases in $k$, and for $f=\sum a_kx^k$ and $g=\sum b_kx^k$ with positive coefficients and increasing $a_k/b_k$ we have $f'g-fg'=\sum_{j<k}(k-j)(a_kb_j-a_jb_k)x^{j+k-1}\ge0$, so $f/g$ increases in $x=s^2$. (3) For fixed $\delta$, $\Lambda_\delta$ decreases in $\eta$: its first argument $1-\eta$ decreases, its second argument $\delta+\eta(1-2\delta)$ increases toward it, and $\KL(\Ber(a)\|\Ber(b))$ increases in $a$ and decreases in $b$ for $b<a$. (4) For fixed $\delta$, $\Gamma_\delta$ decreases in $\eta$: with $a=1-\eta$ and $b=a-\Delta\ge\frac12$ (because $\delta\le\frac12$) we have $\frac{d\Gamma_\delta}{d\eta}=-\ln\frac{a(1-b)}{b(1-a)}+(1-2\delta)\frac{a-b}{b(1-b)}$; by the mean value theorem for $x\mapsto\ln\frac x{1-x}$ the logarithm equals $\frac{a-b}{\xi(1-\xi)}$ for some $\xi\in(b,a)$ and $\xi(1-\xi)\le b(1-b)$ because $x(1-x)$ decreases on $[\frac12,1]$, so the derivative is at most $(a-b)\bigl[\frac{1-2\delta}{b(1-b)}-\frac1{\xi(1-\xi)}\bigr]\le0$.
+
+For $\eta\ge\frac14$, (2) gives $\lam/\kap\le\lam(\frac14)/\kap(\frac14)=4.1992$. For $\eta\le10^{-12}$ take $v=2c\lam$, $\Delta=\eta v$ and $\delta=\Delta/(1-2\eta)$. At $\eta=10^{-12}$ we have $v\ge4$ and $2c\eta\lam\le10^{-9}\le(1-2\eta)/2$, and both statements stay true as $\eta$ decreases (the first because $\lam$ increases, the second because $\eta\lam$ increases with $\eta$ on this range), so $\delta\le\frac12$ and $\Delta\ge4\eta$. Part (a) gives $c\eta\lam/\Gamma_\delta\le1$ and $\lam/\Lambda_\delta\le\lam/(\lam-\ln(1+2c\lam)-\eta)=1/(1-\ln(1+2c\lam)/\lam-\eta/\lam)$, which decreases when $\eta$ decreases, because $\ln(1+2c\lam)/\lam$ decreases in $\lam$ and $\eta/\lam$ decreases with $\eta$; so it is at most its value at $\eta=10^{-12}$, which is below $1.34$. On $[10^{-12},\frac14]$ fix a cell $[\eta_a,\eta_b]$ and a value of $\delta$. By (1), (3) and (4), and since $\eta\le\eta_b$, on the cell $\max\{\lam/\Lambda_\delta,c\eta\lam/\Gamma_\delta\}\le\max\{\lam(\eta_a)/\Lambda_\delta(\eta_b),\ c\eta_b\lam(\eta_a)/\Gamma_\delta(\eta_b)\}$, and by (1), $\lam/\kap\le\lam(\eta_a)/\kap(\eta_b)$. The computation uses $6000$ geometric cells on $[10^{-12},\frac14]$ and, in each cell, the value of $\delta$ at which the two terms cross at $\eta_b$; any $\delta$ is admissible, so this value need not be exact. Each cell bound therefore holds at every $\eta$ of its cell, not only at the grid points, so no estimate between grid points is needed. A cell's bound is the smaller of its mixture bound $\lam(\eta_a)/\kap(\eta_b)$ and its hybrid bound, and $\delta=\frac12$ where the two hybrid terms do not cross for $\delta\le\frac12$; in the cell with the largest bound, the hybrid bound is $5.262$ and the mixture bound is $5.2510$, so the cell bound is the smaller value $5.2510$. The cell bounds are computed as described in Appendix~\ref{app:numerics}. The largest cell bound is $5.2510$, the bound below $10^{-12}$ is $1.34$ and the bound above $\frac14$ is $4.1992$.
+\end{proof}
+
+\begin{proposition}[Small noise]\label{prop:smallnoise}
+If $1\le d=\Ldim(\Hc)<\infty$ and $\eta\le1/(100(d+2)^3)$, then $\Ms(\Hc,T,\eta)\le d+2\ln G_{\Hc}(T)/\lam$ for every $T\ge1$.
+\end{proposition}
+
+\begin{proof}
+Let $\eta\le\eta_d$ and choose $v=2\bar d\lam$, $\Delta=\eta v$ and $\delta=\Delta/(1-2\eta)$; then $\delta\le\frac12$ and $\Delta\ge4\eta$ by Lemma~\ref{lem:abs}(b). By Lemma~\ref{lem:abs}(a), $\Gamma_\delta\ge\Delta/2=\eta \bar d\lam$, so $\bar d\eta/\Gamma_\delta\le1/\lam$, and $\Lambda_\delta\ge\lam-\ln(1+v)-\eta\ge\lam/2$ by Lemma~\ref{lem:abs}(b). Proposition~\ref{prop:hybrid} with the leader learner (Lemma~\ref{lem:leader}) gives $\Ms\le d+2\ln G_{\mathcal H}(T)/\lam$.
+\end{proof}
+
+\begin{proof}[Proof of the last bound of Theorem~\ref{thm:upper}]
+If $d=0$ then $|\mathcal H|=1$ and $\Ms=0$. If $\Ldim(\mathcal H)=\infty$ or $T\le d$ the claim follows from $\Ms\le T/2$. Otherwise let $(\omega,p)=(\frac1{100},\frac13)$, so that $c_1\le16.5814$, $c_2\le2.4958$ and $c=c_1+1\le17.5814$ in Lemma~\ref{lem:mwm} and Proposition~\ref{prop:hybrid}. For every $\delta$ the hybrid with $\mathsf{MWM}(\omega,p)$ gives $\Ms\le c_2d+\ln N\max\{1/\Lambda_\delta,c\eta/\Gamma_\delta\}$, and the plain mixture, which is the hybrid with $\delta=\frac12$ because then every round is confident, gives $\Ms\le\ln N/\kap$ by the first part of the theorem. The learner knows $\eta$, so it may use the better of the two, and
+\[
+\Ms\le c_2d+\frac{\ln N}\lam\,\min\Bigl\{\frac\lam\kap,\ \inf_\delta\max\Bigl\{\frac\lam{\Lambda_\delta},\frac{c\eta\lam}{\Gamma_\delta}\Bigr\}\Bigr\}\le2.5\,d+5.26\,\frac{\ln G_{\mathcal H}(T)}\lam,
+\]
+by Lemma~\ref{lem:abs}(c), because the maximum increases with $c$.
+\end{proof}
+\section{Unknown noise rate}\label{app:unknown}
+
+This appendix treats a learner that is not given $\eta$. A mixture tuned to a rate $e\ge\eta$ keeps its guarantee, since a Massart adversary of rate $\eta$ is also one of rate $e$. It therefore suffices that some rate of a geometric grid is at least $\eta$ and close to it, and a master algorithm over the grid pays only a logarithmic price for not knowing which.\looseness=-1
+
+\begin{corollary}[Unknown noise rate]\label{cor:unknown}
+There is a randomized learner that knows $\Hc$ and $T$ but not $\eta$ such that, for every $\eta\in(0,\frac12)$, every target and every Massart adversary of rate $\eta$, with $s=1-2\eta$, $d=\Ldim(\Hc)$ and $\lambda_0=\lambda_{1/30}$,
+\begin{align*}
+\E M_T&\le2.9672\min\{T,d\}+5.7272\,\frac{\ln G_{\Hc}(T)}{\lam}+11.284\,\Bigl(\ln4+2\ln\bigl(2+\log_{1.15}\tfrac{\lam}{\lambda_0}\bigr)\Bigr)&&\eta\le\tfrac1{30},\\
+\E M_T&\le5.92\,\frac{\ln G_{\Hc}(T)+\ln4+2\ln\bigl(3+\log_{1.1}\frac{14}{15s}\bigr)}{\lam}&&\eta>\tfrac1{30}.
+\end{align*}
+In particular $\Ms(\Hc,T,\eta)$ obeys the same bound.
+\end{corollary}
+
+The leading coefficients are close to those of Theorem~\ref{thm:upper}. For $\eta\le\frac1{30}$ the additive term grows like $\ln\ln\lam$ as $\eta\to0$ and is at least $31.28$, so it exceeds $P$ when $P<31$; for $\eta>\frac1{30}$ it is of order $\ln\ln(1/s)/\lam$. \emph{Proof idea.} A master algorithm with iProd weights runs over the $G_{\Hc}(T)$ cover functions and over copies of the hybrid tuned to a geometric grid of rates. Against the cover function that is never wrong, a concavity step at the learning rate $\gamma=1-2\eta$ recovers the per-mistake cost $\kap$, which gives the bound for $\eta>\frac1{30}$; against the copy tuned to the smallest grid rate $e_k\ge\eta$ it loses a factor at most $1.189$, which gives the bound for $\eta\le\frac1{30}$ (the proof below).
+
+For finite classes and unknown $\eta$, \citet[Theorem~3]{PSW25} give $O(\log^2|\Hc|/(1-2\eta)^4)$, \citet[Theorem~10]{WGS23v3}, revising \citet{WGS23}, give $4\log|\Hc|/(1-2\eta)^2+(2+\frac43\log|\Hc|)/(1-2\eta)$, and \citet{SPWS26} treat experts corrupted with an unknown budget, with Massart noise as a motivation. Our bound against the cover follows the Massart case (Bernstein exponent $1$) of \citet[Theorem~3]{KGvE16}, uses the iProd weights of \citet[eq.~(9)]{KvE15}, and runs a master algorithm (an aggregating learner) over learners tuned to values of an unknown parameter, as \citet[Theorem~2.10]{FHMM23} do. To prove Corollary~\ref{cor:unknown}, a master with these iProd weights runs over the $N=G_{\Hc}(T)$ cover functions and over copies of the hybrid learner tuned to a grid of noise rates, and plays the label of an expert drawn from its weights.
+
+\subsection{The learner}
+The adversary knows $h^\star$ and the whole past, including the learner's past draws, and picks $x_t$ and $\eta_t\in[0,\eta]$; then $\tilde y_t=h^\star(x_t)\oplus\xi_t$ with $\xi_t\sim\Ber(\eta_t)$ drawn independently of everything else. Write $d=\Ldim(\Hc)$, $N=G_{\Hc}(T)$ and $s=1-2\eta$. For $e\in(0,\frac12)$ and $\delta\in(0,\frac12]$ put $\Delta=(1-2e)\delta$, $\Lambda_\delta(e)=\KL(\Ber(1-e)\|\Ber(e+\Delta))$ and $\Gamma_\delta(e)=\KL(\Ber(1-e)\|\Ber(1-e-\Delta))$. For $\gamma\in(0,1)$ and $A\in[0,1]$ put
+\[\Psi_\gamma(A;\eta)=(1-\eta)\ln(1+\gamma A)+\eta\ln(1-\gamma A),\qquad L_\gamma=\ln\tfrac1{1-\gamma},\qquad \phi_\eta(\gamma)=\frac{L_\gamma}{\Psi_\gamma(1;\eta)}.\]
+\begin{itemize}\tightlist
+\item \textbf{(I1) Cover experts.} By Lemma~\ref{lem:cover} there are experts $f_1,\dots,f_N$ that see only the instances such that on every run some $f_i$ predicts $h^\star(x_t)$ in every round.
+\item \textbf{(I2) Known-rate copies.} Let $\mathsf H_{e,\delta}$ be the hybrid of Proposition~\ref{prop:hybrid} with threshold $\delta$, sub-learner $\mathsf{MWM}(\frac1{100},\frac13)$, and its Bayes mixture tuned to rate $e$. A Massart adversary of rate $\eta\le e$ is one of rate $e$, so~\eqref{eq:round} and Lemma~\ref{lem:budget} hold at rate $e$, while the flips fed to the sub-learner still satisfy $\E F_U\le\eta\,\E N_U$. Proposition~\ref{prop:hybrid} and Lemma~\ref{lem:mwm} then give, against every Massart adversary of rate $\eta\le e$,
+\[\E M(\mathsf H_{e,\delta})\le c_2\min\{T,d\}+\ln N\cdot\max\Bigl\{\frac1{\Lambda_\delta(e)},\frac{c\,\eta}{\Gamma_\delta(e)}\Bigr\},\]
+with $c_2=2.4957435$ and $c=17.5813608$.
+If $d=0$, the class has one function, and the learner that predicts it makes no mistakes and is not given $\eta$. If $T<d$ or $d=\infty$, then $M\le T\le c_2\min\{T,d\}$.
+\end{itemize}
+
+\textbf{Grids.} $e_0=\frac1{30}$ and, for $k\ge0$, $e_k$ is the unique rate with $\lambda_{e_k}=1.15^k\lambda_{e_0}$ ($\lambda$ is a continuous decreasing bijection from $(0,\frac12)$ onto $(0,\infty)$); $\lambda_{e_0}=3.1428094$. The copy at $e_k$ uses the threshold $\delta_k$ of Table~\ref{tab:deltak} for $k\le21$ (the crossing point of $1.15/\Lambda_\delta(e_k)$ and $c\,e_k/\Gamma_\delta(e_k)$, rounded to 8 digits in the computation) and $\delta_k=e_k\lambda_{e_k}^2/(1-2e_k)$ for $k\ge22$. The learning-rate index set is $\mathcal I=\{\circ\}\cup\{0,1,2,\dots\}$, with $\gamma_\circ=\frac1{10}$ and $\gamma_i=\frac{14}{15}\big(\frac{10}{11}\big)^i$.
+
+\textbf{The learner $\mathsf{ADA}$.} Experts $\mathcal E=\{f_1,\dots,f_N\}\cup\{\mathsf L_k=\mathsf H_{e_k,\delta_k}:k\ge0\}$ with prior $\pi(f_i)=\frac1{2N}$, $\pi(\mathsf L_k)=\frac1{2(k+1)(k+2)}$. Learning-rate prior $\rho_\circ=\frac12$, $\rho_i=\frac1{2(i+1)(i+2)}$, so that both priors sum to $1$. Every expert runs on the whole stream and is never affected by the master. Let $b_{t,j}$ be expert $j$'s label in round $t$, $\ell_{t,j}=\mathbf 1[b_{t,j}\ne\tilde y_t]$, $r_{t,j}=\sum_kw_{t,k}\ell_{t,k}-\ell_{t,j}$. In round $t$: \[u_{t,j}=\pi(j)\sum_{\iota\in\mathcal I}\rho_\iota\,\gamma_\iota\prod_{\tau<t}(1+\gamma_\iota r_{\tau,j}),\qquad w_{t,j}=\frac{u_{t,j}}{\sum_ku_{t,k}},\] and $\mathsf{ADA}$ draws $J_t\sim w_t$, independently of everything else, and predicts $\hat y_t=b_{t,J_t}$. Every learning rate is at most $\frac{14}{15}$ and $|r_{\tau,j}|\le1$, so every factor $1+\gamma_\iota r_{\tau,j}$ is at least $\frac1{15}$; each term of the series is at most $\pi(j)\rho_\iota2^{t}$, so all series converge absolutely and $\sum_ku_{t,k}>0$.
+
+Let $A_t=\sum_jw_{t,j}\mathbf 1[b_{t,j}\ne h^\star(x_t)]$ and let $\mathcal G_t$ be everything before $\xi_t$ and $J_t$ are drawn (this includes $x_t$, $\eta_t$, $w_t$, all $b_{t,j}$, and $J_{1:t-1}$). Two facts, both immediate from the definitions, are used throughout.
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{(D1)} $\Pr(\hat y_t\ne h^\star(x_t)\mid\mathcal G_t)=A_t$, hence $\mathbb EM=\mathbb E\sum_tA_t$.
+\item
+  \textbf{(D2)} If expert $j$ is right at $t$ then $r_{t,j}=A_t(1-2\xi_t)$; if it is wrong then $r_{t,j}=(1-A_t)(2\xi_t-1)$. Given $\mathcal G_t$, $\xi_t\sim\mathrm{Ber}(\eta_t)$ with $\eta_t\le\eta$.
+\end{itemize}
+
+\begin{theorem}[Two comparisons]\label{thm:D2}
+Let $\mathcal H$ be any class, $T\ge1$, $N=G_{\mathcal H}(T)$, and $\eta\in(0,\frac12)$ unknown to $\mathsf{ADA}$. Against every Massart adversary of rate $\eta$:
+
+\begin{enumerate}
+\def\labelenumi{(\roman{enumi})}
+\item
+  (cover) for every $\iota\in\mathcal I$ with $\Psi_{\gamma_\iota}(1;\eta)>0$, \[\mathbb EM\le\frac{\ln(2N)+\ln\frac1{\rho_\iota}}{\Psi_{\gamma_\iota}(1;\eta)},\qquad\text{and }\Psi_{s}(1;\eta)=\kappa_\eta;\]
+\item
+  (copies) for every $k$ with $e_k\ge\eta$ and every $\iota\in\mathcal I$ with $\Psi_{\gamma_\iota}(1;\eta)>0$, \begin{multline*}\mathbb EM\le\phi_\eta(\gamma_\iota)\Big(c_2\min\{T,d\}+\ln N\cdot\max\Big\{\frac1{\Lambda_{\delta_k}(e_k)},\frac{c\,\eta}{\Gamma_{\delta_k}(e_k)}\Big\}\Big)\\+\frac{\ln\big(2(k+1)(k+2)\big)+\ln\frac1{\rho_\iota}}{\Psi_{\gamma_\iota}(1;\eta)}.\end{multline*}
+\end{enumerate}
+\end{theorem}
+
+Both bounds hold at once for the same learner, which does not need to know which one applies.
+
+\begin{proof}
+\emph{The potential.} Put $\Phi_t=\sum_j\pi(j)\sum_\iota\rho_\iota\prod_{\tau\le t}(1+\gamma_\iota r_{\tau,j})$, so $\Phi_0=1$. Since $|r_{\tau,j}|\le1$, every term of $\Phi_t$ is positive and at most $\pi(j)\rho_\iota2^t$, so the series may be rearranged, and $\Phi_t-\Phi_{t-1}=\sum_ju_{t,j}r_{t,j}=U_t\sum_jw_{t,j}r_{t,j}=0$ with $U_t=\sum_ju_{t,j}>0$, because $\sum_jw_{t,j}r_{t,j}=\sum_kw_{t,k}\ell_{t,k}-\sum_jw_{t,j}\ell_{t,j}=0$. So $\Phi_t=1$, each term is at most $1$, and on every run, for every $t$, $j$ and $\iota$,
+\begin{equation}\label{eq:iprod}
+\sum_{\tau\le t}\ln(1+\gamma_\iota r_{\tau,j})\le\ln\frac1{\pi(j)\rho_\iota}.
+\end{equation}
+This is the iProd potential of \citet[eq.~(9)]{KvE15}, with a discrete learning-rate prior, learning rates up to $\frac{14}{15}$ and countably many experts. Both parts of the proof use two concavity facts. For $\gamma\in(0,1)$, $A\mapsto\Psi_\gamma(A;\eta)$ is concave on $[0,1]$ and vanishes at $0$, so $\Psi_\gamma(A;\eta)\ge A\,\Psi_\gamma(1;\eta)$; and $x\mapsto\ln(1-\gamma x)$ is concave on $[0,1]$ and vanishes at $0$, so $\ln(1-\gamma x)\ge-x\,L_\gamma$.
+
+(i) By (I1) some cover expert $j^\star$ is right at every round of the run, and by (D2) $r_{t,j^\star}=A_t(1-2\xi_t)$. With $\gamma=\gamma_\iota$ and $\pi(j^\star)=\frac1{2N}$, \eqref{eq:iprod} gives $\sum_t\ln\big(1+\gamma A_t(1-2\xi_t)\big)\le\ln(2N)+\ln\frac1{\rho_\iota}$. Given $\mathcal G_t$,
+\[\mathbb E\big[\ln(1+\gamma A_t(1-2\xi_t))\,\big|\,\mathcal G_t\big]=(1-\eta_t)\ln(1+\gamma A_t)+\eta_t\ln(1-\gamma A_t)\ge \Psi_\gamma(A_t;\eta)\ge A_t\,\Psi_\gamma(1;\eta),\]
+because the middle expression is nonincreasing in $\eta_t\le\eta$. Each summand lies in $[\ln(1-\gamma),\ln(1+\gamma)]$, so taking expectations and using (D1) gives (i). Also $\partial_\gamma\Psi_\gamma(1;\eta)=\frac{1-\eta}{1+\gamma}-\frac\eta{1-\gamma}$ decreases in $\gamma$ and vanishes at $\gamma=s$, so $\gamma\mapsto\Psi_\gamma(1;\eta)$ increases on $(0,s]$ and its maximum is $\Psi_s(1;\eta)=\ln2+(1-\eta)\ln(1-\eta)+\eta\ln\eta=\kappa_\eta$; this is Kelly's optimal betting fraction and rate \citep{Kel56}.
+
+(ii) Let $j=\mathsf L_k$, $W=\{t:b_{t,j}\ne h^\star(x_t)\}$, $M_j=|W|$, $\gamma=\gamma_\iota$ and $c'=\ln\frac1{\pi(j)\rho_\iota}$, and put $S'=\sum_{t\notin W}A_t$, $P'=\sum_{t\in W}A_t$ and $Q=\sum_{t\in W}(1-A_t)$, so $P'+Q=M_j$. Whether $t\in W$ is determined by $\mathcal G_t$. For $t\notin W$, as in (i), $\mathbb E[\ln(1+\gamma r_{t,j})\mid\mathcal G_t]\ge A_t\Psi_\gamma(1;\eta)$. For $t\in W$, $r_{t,j}=(1-A_t)(2\xi_t-1)$ by (D2), and $\mathbb E[\ln(1+\gamma r_{t,j})\mid\mathcal G_t]\ge\ln(1-\gamma(1-A_t))\ge-(1-A_t)L_\gamma$, because the conditional expectation is nondecreasing in $\eta_t$ and equals $\ln(1-\gamma(1-A_t))$ at $\eta_t=0$. Summing and using~\eqref{eq:iprod}, $\Psi_\gamma(1;\eta)\,\mathbb ES'-L_\gamma\,\mathbb EQ\le c'$, so by (D1)
+\[\mathbb EM=\mathbb ES'+\mathbb EP'\le\frac{c'}{\Psi_\gamma(1;\eta)}+\phi_\eta(\gamma)\,\mathbb EM_j,\]
+where we used $\phi_\eta(\gamma)\ge1$, which holds because $\Psi_\gamma(1;\eta)\le\ln(1+\gamma)\le L_\gamma$. It remains to bound $\mathbb EM_j$ by (I2). The adversary may see the past draws $J_{1:t-1}$. Realize $J_t$ as a function of $w_t$ and of $V_t$, with $V_1,\dots,V_T$ i.i.d.\ uniform on $[0,1]$ and independent of the flips. For each fixed value $v$ of $V_{1:T}$ the adversary's choices are functions of $h^\star$ and the noisy history, and given $V_{1:T}=v$ and the history up to the choice of $(x_t,\eta_t)$, the flip $\xi_t$ is $\mathrm{Ber}(\eta_t)$ with $\eta_t\le\eta$. So for the deterministic learner $\mathsf L_k$ it is a Massart adversary of rate $\eta\le e_k$, and (I2) with $e=e_k$ and $\delta=\delta_k$ bounds $\mathbb E[M_j\mid V_{1:T}=v]$ by the bracket in (ii); integrate over $v$.
+\end{proof}
+
+The factor $\phi_\eta(\gamma)$ increases in $\eta$, since $\partial_\eta \Psi_\gamma(1;\eta)=\ln\frac{1-\gamma}{1+\gamma}<0$, and tends to $\frac1s$ as $\gamma\to0$; at $\gamma=\frac1{10}$ it is $1.1054$ as $\eta\to0$ and $1.1889$ at $\eta=\frac1{30}$.
+
+\begin{table}[H]\centering\footnotesize\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}rllll|rllll@{}}\toprule
+$k$ & $e_k$ & $\lambda_{e_k}$ & $\delta_k$ & $B_k$ & $k$ & $e_k$ & $\lambda_{e_k}$ & $\delta_k$ & $B_k$\\\midrule
+0 & $0.03333$ & $3.1428$ & $0.3958$ & $5.7272$ & 11 & $4.466\cdot10^{-7}$ & $14.6216$ & $6.774\cdot10^{-5}$ & $1.9376$\\
+1 & $0.02226$ & $3.6142$ & $0.3335$ & $5.0489$ & 12 & $4.982\cdot10^{-8}$ & $16.8148$ & $9.097\cdot10^{-6}$ & $1.8424$\\
+2 & $0.01374$ & $4.1564$ & $0.264$ & $4.4554$ & 13 & $4.000\cdot10^{-9}$ & $19.3370$ & $8.743\cdot10^{-7}$ & $1.7628$\\
+3 & $0.00773$ & $4.7798$ & $0.1925$ & $3.9410$ & 14 & $2.200\cdot10^{-10}$ & $22.2376$ & $5.729\cdot10^{-8}$ & $1.6957$\\
+4 & $0.003911$ & $5.4968$ & $0.1264$ & $3.5009$ & 15 & $7.829\cdot10^{-12}$ & $25.5732$ & $2.419\cdot10^{-9}$ & $1.6389$\\
+5 & $0.001755$ & $6.3213$ & $0.07318$ & $3.1297$ & 16 & $1.689\cdot10^{-13}$ & $29.4092$ & $6.171\cdot10^{-11}$ & $1.5905$\\
+6 & $6.890\cdot10^{-4}$ & $7.2695$ & $0.03667$ & $2.8211$ & 17 & $2.051\cdot10^{-15}$ & $33.8206$ & $8.826\cdot10^{-13}$ & $1.5492$\\
+7 & $2.331\cdot10^{-4}$ & $8.3599$ & $0.01563$ & $2.5675$ & 18 & $1.284\cdot10^{-17}$ & $38.8937$ & $6.494\cdot10^{-15}$ & $1.5136$\\
+8 & $6.670\cdot10^{-5}$ & $9.6139$ & $0.005562$ & $2.3603$ & 19 & $3.758\cdot10^{-20}$ & $44.7277$ & $2.227\cdot10^{-17}$ & $1.4830$\\
+9 & $1.579\cdot10^{-5}$ & $11.0560$ & $0.00162$ & $2.1910$ & 20 & $4.584\cdot10^{-23}$ & $51.4369$ & $3.176\cdot10^{-20}$ & $1.4565$\\
+10 & $3.007\cdot10^{-6}$ & $12.7144$ & $3.766\cdot10^{-4}$ & $2.0522$ & 21 & $2.044\cdot10^{-26}$ & $59.1524$ & $1.653\cdot10^{-23}$ & $1.4336$\\
+\bottomrule\end{tabular}
+\caption{Grid rates, thresholds and coefficients $B_k$ in the proof of Corollary~\ref{cor:unknown}, computed in $60$-digit arithmetic and rounded here; $\delta_k$ is the crossing point of $1.15/\Lambda_\delta(e_k)$ and $c\,e_k/\Gamma_\delta(e_k)$, rounded to $8$ digits in the computation and to $4$ significant digits here.}\label{tab:deltak}
+\end{table}
+
+\begin{proof}[Proof of Corollary~\ref{cor:unknown}] Write $\gamma_\circ=\frac1{10}$, $a=1.15$, $\lambda_0=\lambda_{e_0}$. Two monotonicity facts are used besides those in the proof of Theorem~\ref{thm:D2}.
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{(M1)} $\eta\mapsto\eta\lambda_\eta$ is increasing on $(0,\frac1{30}]$: its derivative is $(1-4\eta)\ln\frac{1-\eta}\eta-\frac{1-2\eta}{1-\eta}\ge\frac{26}{30}\ln29-1>1.9$.
+\item
+  \textbf{(M2)} $F(s):=\Psi_{s/1.1}\big(1;\frac{1-s}2\big)$ is increasing in $s\in(0,1)$: $F'(s)=\frac12\ln\frac{1+s/1.1}{1-s/1.1}+\frac1{2.2}\Big[\frac{1+s}{1+s/1.1}-\frac{1-s}{1-s/1.1}\Big]$, and both terms are positive.
+\end{itemize}
+
+\emph{Case $\eta\le\frac1{30}$.} Let $k=\lfloor\log_a(\lambda_\eta/\lambda_0)\rfloor\ge0$, so $\lambda_{e_k}\le\lambda_\eta<\lambda_{e_{k+1}}$, that is $e_{k+1}<\eta\le e_k$. Apply Theorem~\ref{thm:D2}(ii) with this $k$ and $\iota=\circ$ ($\Psi_{1/10}(1;\eta)\ge \Psi_{1/10}(1;\frac1{30})=0.0886212>0$).
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  Since $\phi_\eta(\gamma_\circ)$ increases in $\eta$, $\phi_\eta(\gamma_\circ)\le\phi_{e_k}(\gamma_\circ)\le\phi_{1/30}(\gamma_\circ)=1.1888867$, so the coefficient of $\min\{T,d\}$ is at most $c_2\cdot1.1888867=2.9671563$.
+\item
+  Since $\lambda_\eta<\lambda_{e_{k+1}}=a\lambda_{e_k}$ and, by (M1), $\eta\lambda_\eta\le e_k\lambda_{e_k}$, \[\phi_\eta(\gamma_\circ)\,\lambda_\eta\max\Big\{\frac1{\Lambda_{\delta_k}(e_k)},\frac{c\,\eta}{\Gamma_{\delta_k}(e_k)}\Big\}\le B_k:=\phi_{e_k}(\gamma_\circ)\max\Big\{\frac{a\lambda_{e_k}}{\Lambda_{\delta_k}(e_k)},\frac{c\,e_k\lambda_{e_k}}{\Gamma_{\delta_k}(e_k)}\Big\}.\] For $k\le21$, $\delta_k$ and $B_k$ are listed in Table~\ref{tab:deltak}; the largest is $B_0=5.7271796$, and $B_k$ decreases to $1.43$ at $k=21$.
+\item
+  For $k\ge22$ the table is replaced by a closed form ($\lambda_{e_k}\ge68.0$, so $e_k<10^{-29}$): $\delta_k$ is given by $\Delta_k=e_ku_k$ with $u_k=\lambda_{e_k}^2$, and Lemma~\ref{lem:abs}(a), which gives $\Gamma\ge e(u-\ln(1+u))$ and $\Lambda\ge\lambda_e-\ln(1+u)-e$ (the term $-e$ changes the bound below by less than $10^{-25}$), gives $B_k\le\phi_{e_{21}}(\gamma_\circ)\max\big\{\frac{a\lambda}{\lambda-\ln(1+\lambda^2)},\frac{c\lambda}{\lambda^2-\ln(1+\lambda^2)}\big\}$ at $\lambda=\lambda_{e_k}$. Both functions decrease for $\lambda\ge2$ (the first because $\ln(1+\lambda^2)/\lambda$ decreases once $\ln(1+\lambda^2)>\frac{2\lambda^2}{1+\lambda^2}$, which holds for $\lambda\ge2$; the second because the numerator of its derivative is $-\lambda^2-\ln(1+\lambda^2)+\frac{2\lambda^2}{1+\lambda^2}<0$ for $\lambda\ge1$), so $B_k\le1.4514$. Hence the coefficient of $\ln N/\lambda_\eta$ is at most $5.7271796$.
+\item
+  The additive term is $\frac{\ln(2(k+1)(k+2))+\ln2}{\Psi_{1/10}(1;\eta)}\le\frac{\ln4+2\ln(k+2)}{0.0886212}\le11.283988\,\big(\ln4+2\ln(2+\log_a\frac{\lambda_\eta}{\lambda_0})\big)$.
+\end{enumerate}
+
+\emph{Case $\eta>\frac1{30}$}, so $s<s_1=\frac{14}{15}$. Let $i=\lceil\log_{1.1}(s_1/s)\rceil\ge1$, so $\gamma_i\in(\frac s{1.1},s]$. Apply Theorem~\ref{thm:D2}(i) with this $i$. By the proof of Theorem~\ref{thm:D2}(i), $\Psi_\gamma(1;\eta)$ increases in $\gamma$ on $(0,s]$, so $\Psi_{\gamma_i}(1;\eta)\ge F(s)$. The bound $\lambda_\eta/F(s)\le5.9200$ for all $s\in(0,s_1]$ is shown below. Then \[\mathbb EM\le\frac{\ln(2N)+\ln(2(i+1)(i+2))}{F(s)}\le5.9200\,\frac{\ln N+\ln4+2\ln(i+2)}{\lambda_\eta},\]
+and $i+2<3+\log_{1.1}\frac{s_1}s$.
+
+\emph{The bound $\lambda_\eta/F(s)\le5.9200$.} With $\lambda(s)=s\ln\frac{1+s}{1-s}$ increasing and $F$ increasing (M2), on a cell $[s_a,s_b]$ we have $\lambda/F\le\lambda(s_b)/F(s_a)$. On $[\frac1{20},s_1]$, 40,000 geometric cells give at most $5.9199897$. For $s<\frac1{20}$, use $\ln\frac{1+\gamma}{1-\gamma}\ge2\gamma$ and $\ln(1-x)\ge-\frac x{1-x}$ in $\Psi_\gamma(1;\eta)=\frac12\ln(1-\gamma^2)+\frac s2\ln\frac{1+\gamma}{1-\gamma}$ to get $\Psi_\gamma(1;\eta)\ge s\gamma-\frac{\gamma^2}{2(1-\gamma^2)}$. With $\gamma=s/1.1$ and $t=\frac1{1.1}$, \[\frac{\lambda_\eta}{F(s)}\le\frac{\frac1s\ln\frac{1+s}{1-s}}{t-\frac{t^2}{2(1-t^2s^2)}}\le\frac{20\ln\frac{21}{19}}{t-\frac{t^2}{2(1-t^2/400)}}=4.0437,\] since the numerator increases and the denominator decreases in $s$. All values were computed in 60-digit arithmetic and the final constants were rounded up (Appendix~\ref{app:numerics}).
+\end{proof}
+\section{Proofs of the general lower bound}\label{app:lower}
+
+This appendix proves Lemmas~\ref{lem:info} and~\ref{lem:resid}, which Section~\ref{sec:lower} uses for $\mathrm{LB}_1$, and the bounds $A_2$ and $A_3$ of Theorem~\ref{thm:lowerC}.
+
+\begin{lemma}[Mistakes versus information]\label{lem:info}
+Let $b$ be a bit, $Z$ everything the learner knows before it predicts $b$ (including its coins), $q=\Pr(b=1\mid Z)$, and $\tilde y=b\oplus\xi$ with $\xi\sim\Ber(\eta)$ independent of $(Z,b)$. Then the learner errs with probability at least $\E\min\{q,1-q\}$, and $I(b;\tilde y\mid Z)\le\lam\,\E\min\{q,1-q\}$.
+\end{lemma}
+
+\begin{proof}
+Given $Z$ the prediction errs with probability $q$ or $1-q$. A bit of prior $q$ sent through the channel carries $J(q)=\mathsf h(\eta+q(1-2\eta))-\mathsf h(\eta)$ nats, with $\mathsf h$ the binary entropy in nats. $J$ is concave with $J(0)=0$ and $J'(0)=(1-2\eta)\ln\frac{1-\eta}\eta=\lam$, so $J(q)\le\lam q$; by symmetry $J(q)\le\lam\min\{q,1-q\}$. Average over $Z$.
+\end{proof}
+
+\begin{lemma}[{Binary entropy; (b) after R\'enyi, via \citet[Section~III]{HR70}}]\label{lem:resid}
+(a) For every $q\in[0,1]$, $4\ln2\,q(1-q)\le\mathsf h(q)\le2\ln2\sqrt{q(1-q)}$.
+(b) Let $B\sim\Ber(p)$ and $Y=(B\oplus\xi_1,\dots,B\oplus\xi_k)$ with $\xi_j\sim\Ber(\eta)$ i.i.d.\ and independent of $B$. Then $H(B\mid Y)\le2\ln2\sqrt{p(1-p)}\,e^{-k\bet}$.
+\end{lemma}
+
+\begin{proof}
+(a) By symmetry take $q\in(0,\frac12]$ and put $s=1-2q\in[0,1)$, so $q(1-q)=(1-s^2)/4$ and $\mathsf h(q)=\ln2-\sum_{n\ge1}\frac{s^{2n}}{2n(2n-1)}$. Lower bound: $\mathsf h(q)-\ln2\,(1-s^2)=s^2\ln2-\sum_{n\ge1}\frac{s^{2n}}{2n(2n-1)}\ge s^2\bigl(\ln2-\sum_{n\ge1}\frac1{2n(2n-1)}\bigr)=0$. Upper bound: $f=\mathsf h/\sqrt{q(1-q)}$ has $f'$ of the sign of $\Delta(s)=(1-s^2)\,\mathrm{artanh}\,s-s\,\mathsf h(q)$, because $\mathsf h'(q)=2\,\mathrm{artanh}\,s$. Expanding both terms and using $\frac2{(2n-1)(2n+1)}-\frac1{2n(2n-1)}=\frac1{2n(2n+1)}$ gives $\Delta(s)=s\bigl[(1-\ln2)-\sum_{n\ge1}\frac{s^{2n}}{2n(2n+1)}\bigr]\ge0$, since the sum increases in $s$ to $\sum_{n\ge1}(\frac1{2n}-\frac1{2n+1})=1-\ln2$. So $f$ is nondecreasing on $(0,\frac12]$ and $f\le f(\frac12)=2\ln2$.
+
+(b) With $P_b$ the law of $Y$ given $B=b$ and $\pi(y)$ the posterior, the inequality $\mathsf h(q)\le2\ln2\sqrt{q(1-q)}$ of (a) gives $H(B\mid Y)=\E\,\mathsf h(\pi(Y))\le2\ln2\sum_y\sqrt{pP_1(y)(1-p)P_0(y)}=2\ln2\sqrt{p(1-p)}\,\bigl(2\sqrt{\eta(1-\eta)}\bigr)^k$.
+\end{proof}
+
+\begin{proof}[Proof of the bound $A_2$ of Theorem~\ref{thm:lowerC}]
+Let $n=\min\{T,\Ldim(\mathcal H)\}$ ($n=T$ if $\Ldim=\infty$) and let $\mathcal T$ be a shattered tree of depth $n$. Draw $B$ uniform on $\{0,1\}^n$ and let $h^\star=h_B$ realize the path $B$. The adversary shows $\mathcal T(B_{1:t-1})$ in round $t\le n$ and a fixed instance afterwards, so it is oblivious. Everything the learner has seen before round $t$ is a function of $B_{1:t-1}$ and of independent flips, so $B_t$ is a fair coin independent of the learner's information and the learner errs with probability exactly $\frac12$, whatever the noise. Hence $\E M_T\ge n/2$.
+\end{proof}
+
+\begin{proof}[Proof of the bound $A_3$ of Theorem~\ref{thm:lowerC}]
+Take $h_0,h_1\in\mathcal H$ and $x_0$ with $h_0(x_0)\ne h_1(x_0)$, let $h^\star$ be uniform on $\{h_0,h_1\}$ and show $x_0$ in every round. After $n$ rounds the learner holds $n$ independent copies from $\Ber(\eta)$ or $\Ber(1-\eta)$, and $\KL(P_0^{\otimes n}\|P_1^{\otimes n})=n\lam$. By Pinsker, the total variation distance is at most $\sqrt{n\lam/2}\le\frac12$ for $n\le1/(2\lam)$, and the Bayes error of testing with equal priors is $\frac12(1-\mathrm{TV})\ge\frac14$. Rounds $t$ with $t-1\le\lfloor1/(2\lam)\rfloor$ each contribute at least $\frac14$.
+\end{proof}
+
+\begin{corollary}[Choice of $k$]\label{cor:adaptive}
+Let $\theta\in(0,1]$.
+\begin{enumerate}
+\item[(a)] If $g=G_{\mathcal H}(m)\ge2$, $k_\theta(m)=\max\bigl\{1,\bigl\lceil\bigl(\frac12\ln\frac{m\ln2}{\ln g}+\ln\frac1\theta\bigr)/\bet\bigr\rceil\bigr\}$ and $m\,k_\theta(m)\le T$, then $\Ms_{\mathrm{obl}}\ge(1-\theta)\ln G_{\mathcal H}(m)/\lam$.
+\item[(b)] If $2\le|\mathcal H|<\infty$, $\sigma=\sep(\mathcal H)$ and $T\ge\sigma\,k_\theta(\sigma)$ (with $\ln g=\ln|\mathcal H|$), then $\Ms_{\mathrm{obl}}\ge(1-\theta)\ln|\mathcal H|/\lam$. For $|\mathcal H|\ge3$ and $\theta=1/\ln|\mathcal H|$ this reads $\Ms_{\mathrm{obl}}\ge(\ln|\mathcal H|-1)/\lam$ whenever $T\ge\sigma\max\bigl\{1,\bigl\lceil\bigl(\frac12\ln\frac{\sigma\ln2}{\ln|\mathcal H|}+\ln\ln|\mathcal H|\bigr)/\bet\bigr\rceil\bigr\}$, a condition that does not depend on $T$.
+\end{enumerate}
+\end{corollary}
+\begin{proof}
+(a) $m\ln2\ge\ln g$, so $e^{-k\bet}\le\theta\sqrt{\ln g/(m\ln2)}$, which is $e^{-k\bet}\sqrt{\ln2\,m\ln g}\le\theta\ln g$; apply Theorem~\ref{thm:lowerC}. (b) $G_{\mathcal H}(\sigma)=|\mathcal H|$; apply (a) with $m=\sigma$.
+\end{proof}
+
+
+\section{Proofs for a fixed noise rate}\label{app:fixed}
+
+Throughout, $\lambda=\lam$, $\beta=\bet$, $d=\Ldim(\Hc)$ and $G=G_{\Hc}$, and $\mathrm{LB}_1$, $A_2$, $A_3$, $\mathrm{LB}$ and $P$ are as in the table of Appendix~\ref{app:model}.
+
+We use Lemma~\ref{lem:const}(c), that is $2\beta<\lambda<4\beta$, and the following facts about major and minor moves (Section~\ref{sec:fixed}).
+
+Let $\mathcal T$ be a tree of depth $T$ and $\mathcal H_v=\{h\in\mathcal H:h(\mathcal T(v_{1:i-1}))=v_i\ \forall i\le|v|\}$ for a node $v$. The \emph{major move} $\mu(v)\in\{0,1\}$ is a $b$ maximizing $\mathrm{Ldim}(\mathcal H_{vb})$, with $\mathrm{Ldim}(\emptyset)=-1$ and ties going to $0$, and the other move is \emph{minor}. For a path $b$, $M(b)=\{t:b_t\ne\mu(b_{1:t-1})\}$.
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{(F1)} If $\mathcal H_v\ne\emptyset$, then $\mathrm{Ldim}(\mathcal H_{v\mu(v)})\le\mathrm{Ldim}(\mathcal H_v)$ and $\mathrm{Ldim}(\mathcal H_{v(1-\mu(v))})\le\mathrm{Ldim}(\mathcal H_v)-1$. The two children of a nonempty class cannot both have its Littlestone dimension. Hence $|M(b)|\le d$ for every realizable $b$.
+\item
+  \textbf{(F2)} If $\mathcal H_v\ne\emptyset$, then $\mathcal H_{v\mu(v)}\ne\emptyset$, because a nonempty child has dimension $\ge0>-1$. So from every realizable node the all-major continuation is realizable.
+\end{itemize}
+
+Also, $\mathrm{Ldim}(\mathcal H')=0$ for a nonempty $\mathcal H'$ means that no point splits $\mathcal H'$, so $|\mathcal H'|=1$.
+
+\begin{lemma}[Contraction]\label{lem:contract}
+If $d=\Ldim(\Hc)<\infty$ and $d\le m\le T$, then $G_{\Hc}(T)\binom md\le G_{\Hc}(m)\binom Td$. Hence $\ln G_{\Hc}(T)\le\ln G_{\Hc}(m)+d\ln\frac{T-d+1}{m-d+1}$, since $\binom Td/\binom md=\prod_{i<d}\frac{T-i}{m-i}$ and each factor is at most $\frac{T-d+1}{m-d+1}$.
+\end{lemma}
+
+\begin{proof}
+Take a depth-$T$ tree $\mathcal T$ with $G(T)$ realizable paths, fix $K=\{k_1<\dots<k_m\}\subseteq[T]$, and build a depth-$m$ tree whose $i$-th level asks the instance of $\mathcal T$ at level $k_i$, reached by following the given bits at the levels of $K$ and major moves at the other levels. Every realizable path $b$ with $M(b)\subseteq K$ maps to a realizable path of the new tree, and distinct such paths map to distinct paths, since they first differ at a minor level, which lies in $K$. So $G(m)$ is at least the number of these paths. For $K$ uniform, a path with $j\le d$ minor levels has $M(b)\subseteq K$ with probability $\prod_{i<j}\frac{m-i}{T-i}\ge\binom md/\binom Td$.
+\end{proof}
+
+\subsection{Proof of Lemma~\ref{lem:adcontract}}
+\begin{proof}
+Take a depth-$T$ tree $\mathcal T$ with $g=G(T)$ realizable paths (Lemma~\ref{lem:growth}(ii)), with $\mathcal H_v$, $\mu$ and $M(b)$ as defined above.
+
+\emph{Step 1 (injection).} A \emph{selection rule} is a map $\mathrm{sel}$ from the nodes $v$ with $|v|<T$ to $\{0,1\}$. For a path $b$ put $\mathrm{Sel}(b)=\{t\le T:\mathrm{sel}(b_{1:t-1})=1\}$. Call $b$ \emph{kept} if it is realizable and $M(b)\subseteq\mathrm{Sel}(b)$. \emph{Claim: if every kept path has $|\mathrm{Sel}(b)|\le m$, then $G(m)\ge\#\{\text{kept paths}\}$.}
+
+For a finite string $\sigma$, walk down $\mathcal T$ from the root. At a node $u$ with $|u|<T$ and $\mathrm{sel}(u)=0$, move to $u\mu(u)$. At a node with $\mathrm{sel}(u)=1$, consume the next bit of $\sigma$ and move to that child. Stop when $\sigma$ is used up and the current node is selected, or when depth $T$ is reached. Let $\mathrm{end}(\sigma)$ be the node where the walk stops. Define a tree $\mathcal T'$ of depth $m$ by $\mathcal T'(\sigma)=\mathcal T(\mathrm{end}(\sigma))$ if $|\mathrm{end}(\sigma)|<T$, and $\mathcal T'(\sigma)=x_0$ for a fixed instance $x_0$ otherwise.
+
+Let $b$ be kept, with selected levels $t_1<\dots<t_j$ ($j\le m$). Let $f\in\Hc$ realize $b$ in $\mathcal T$, and let $\sigma\in\{0,1\}^m$ have $\sigma_i=b_{t_i}$ for $i\le j$ and $\sigma_i=f(x_0)$ for $i>j$. Between consecutive selected levels $b$ makes only major moves, because $M(b)\subseteq\mathrm{Sel}(b)$. So by induction on $i$, $\mathrm{end}(\sigma_{<i})=b_{1:t_i-1}$ for $i\le j$, and the walk is at depth $T$ for $i>j$. Hence $f(\mathcal T'(\sigma_{<i}))=\sigma_i$ for all $i\le m$, and $\sigma$ is realizable in $\mathcal T'$.
+
+Two different kept paths $b\ne b'$ first differ at some level $t$, at the common node $u=b_{1:t-1}$. One of them makes the minor move there, so $t$ lies in its selected set, and therefore $\mathrm{sel}(u)=1$. Both walks reach $u$ after the same number of consumed bits, so the two images differ in that bit. Thus kept paths have distinct images, and by Lemma~\ref{lem:growth}(ii), $G(m)\ge\#\{\text{kept}\}$.
+
+\emph{Step 2 (branch nodes).} Call a node $w$ a \emph{branch node} if $\mathcal H_w\neq\emptyset$ and $w$ is the root or its last move is minor. For a branch node $w$ and a level $t$ with $|w|<t\le T$, let $u_t(w)$ be the all-major continuation of $w$ to depth $t-1$, and $c_t(w)=u_t(w)(1-\mu(u_t(w)))$ its minor child. Let $N(v)$ be the number of realizable paths through $v$. A realizable path through $w$ either makes only major moves after $w$, which is one path by (F2), or makes its first minor move after $w$ at a unique level $t$ and then passes through $c_t(w)$. Hence \[N(w)=1+\sum_{t\in\mathcal C(w)}N(c_t(w)),\qquad \mathcal C(w)=\{t:\mathcal H_{c_t(w)}\ne\emptyset\}.\] By (F1), $\ell(c_t(w))\le \ell(w)-1$, where $\ell(v)=\mathrm{Ldim}(\mathcal H_v)$.
+
+\emph{Step 3 (the rule).} For each branch node $w$, let $\mathrm{Top}(w)$ be the set of the $q$ levels $t\in\mathcal C(w)$ with the largest $N(c_t(w))$ (ties by smaller $t$), or all of $\mathcal C(w)$ if $|\mathcal C(w)|\le q$. Fix $K_0\subseteq\{1,\dots,T\}$ with $|K_0|=m_0$. For a node $v$, let $\mathrm{last}(v)$ be its longest prefix that is the root or ends with a minor move. Set $\mathrm{sel}(v)=1$ if and only if $|v|+1\in K_0$, or $\mathrm{last}(v)$ is a branch node and $|v|+1\in\mathrm{Top}(\mathrm{last}(v))$.
+
+A realizable path $b$ splits into $|M(b)|+1\le d+1$ segments at its minor moves. Within the segment that starts at branch node $w$, the selected levels lie in $K_0\cup\mathrm{Top}(w)$. So $|\mathrm{Sel}(b)|\le m_0+(d+1)q=:m$. For each minor move of $b$, at level $t$ in the segment of $w$, call it \emph{covered} if $t\in\mathrm{Top}(w)$. Let $J_b$ be the set of uncovered minor levels of $b$; it does not depend on $K_0$. Then $b$ is kept if and only if $J_b\subseteq K_0$.
+
+\emph{Step 4 (averaging).} Let $K_0$ be a uniformly random $m_0$-subset. For $|J|=j\le d$, \[\Pr(J\subseteq K_0)=\prod_{i<j}\frac{m_0-i}{T-i}\ \ge\ \rho^{j},\] because $i\mapsto\frac{m_0-i}{T-i}$ is nonincreasing when $m_0\le T$ and $i\le d-1$. So some $K_0$ keeps at least $\sum_b\rho^{|J_b|}$ paths. For a branch node $w$, put $\tilde N(w)=\sum_{b\text{ through }w}\rho^{|J_b\cap(|w|,T]|}$. By the decomposition of Step 2, \[\tilde N(w)=1+\sum_{t\in\mathrm{Top}(w)}\tilde N(c_t(w))+\rho\sum_{t\in\mathcal C(w)\setminus\mathrm{Top}(w)}\tilde N(c_t(w)).\] By Step 1, $G(m)\ge\tilde N(\text{root})$.
+
+\emph{Step 5 (induction).} We show $\tilde N(w)\ge\nu^{\ell(w)}N(w)^\alpha$ for every branch node $w$, by induction on $\ell(w)$. Note that $\nu>0$, since $(q+\rho(W-q))W^{-\alpha}$ equals $q^{1-\alpha}$ at $W=q$ and is at least $\rho W^{1-\alpha}\ge\rho q^{1-\alpha}$ for $W\ge q$.
+
+If $\ell(w)=0$, then $|\mathcal H_w|=1$, so $\mathcal C(w)$ is empty and $N(w)=1=\tilde N(w)$.
+
+Let $\ell=\ell(w)\ge1$, $N=N(w)$ and $n_t=N(c_t(w))\ge1$. Since $\ell(c_t)\le\ell-1$ and $\nu\le1$, the induction hypothesis gives $\tilde N(c_t)\ge\nu^{\ell-1}n_t^\alpha$, so \[\tilde N(w)\ \ge\ 1+\nu^{\ell-1}\Bigl[\sum_{t\in\mathrm{Top}(w)}n_t^\alpha+\rho\sum_{t\in\mathcal C(w)\setminus\mathrm{Top}(w)}n_t^\alpha\Bigr].\] We claim that the bracket is at least $\nu(\sum_{t\in\mathcal C(w)}n_t)^\alpha$. If $|\mathcal C(w)|\le q$, then $\mathrm{Top}(w)=\mathcal C(w)$ and the claim follows from subadditivity of $y\mapsto y^\alpha$ and $\nu\le1$. Otherwise let $b\ge1$ be the smallest value $n_t$ on $\mathrm{Top}(w)$, let $a_1,\dots,a_q\ge b$ be the values on $\mathrm{Top}(w)$, and let $\tau>0$ be the sum of the other values. Each of these is at most $b$ and $\alpha\le1$, so $n_t^\alpha=n_tn_t^{\alpha-1}\ge n_tb^{\alpha-1}$ and the second sum is at least $\tau b^{\alpha-1}$. The function \[h(a)=\sum_{i\le q}a_i^\alpha+\rho\tau b^{\alpha-1}-\nu\Bigl(\sum_{i\le q}a_i+\tau\Bigr)^\alpha\] has $\partial h/\partial a_i=\alpha\bigl(a_i^{\alpha-1}-\nu(\sum_ja_j+\tau)^{\alpha-1}\bigr)\ge0$, because $a_i\le\sum_ja_j+\tau$ and $\nu\le1$. So $h$ is nondecreasing in each $a_i$ on the box $a_i\ge b$, and $h(a)\ge h(b,\dots,b)=b^\alpha[q+\rho(W-q)-\nu W^\alpha]\ge0$ with $W=q+\tau/b\ge q$, by the definition of $\nu$. Since $N=1+\sum_tn_t$, the claim, subadditivity and $\nu\le1$ give $\tilde N(w)\ge1+\nu^\ell(N-1)^\alpha\ge\nu^\ell N^\alpha$.
+
+At the root, $\ell=d$ and $N=g$, so $G(m_0+(d+1)q)\ge\tilde N(\text{root})\ge\nu^dG(T)^\alpha$.
+
+\emph{The bounds on $\nu$.} Let $\alpha<1$. If $\rho=1$, the infimum is $q^{1-\alpha}\ge1$ (the function is $W^{1-\alpha}$), so $\nu=1$. If $\rho<1$, weighted AM--GM with weights $1-\alpha$ and $\alpha$ gives $q(1-\rho)+\rho W\ge(\frac{q(1-\rho)}{1-\alpha})^{1-\alpha}(\frac{\rho W}\alpha)^\alpha\ge(q(1-\rho))^{1-\alpha}\rho^\alpha W^\alpha$, since $(1-\alpha)^{-(1-\alpha)}\alpha^{-\alpha}\ge1$; hence $\nu\ge\min\{1,(q(1-\rho))^{1-\alpha}\rho^\alpha\}$. If $\alpha=1$, the function is $q(1-\rho)/W+\rho$, whose infimum over $W\ge q$ is $\rho$, so $\nu=\rho$.
+\end{proof}
+
+Lemma~\ref{lem:contract} is the same argument with $q=0$ and a plain average in place of the induction.
+
+\subsection{Proof of inequality~\eqref{eq:nolate}}
+
+We first show: if $\alpha<1$ and $\rho q^{(1-\alpha)/\alpha}\ge\frac12$, then $\nu\ge2^{-\alpha}$. The function $f(W)=(q(1-\rho)+\rho W)W^{-\alpha}$ decreases and then increases on $W>0$, with minimum at $W^\ast=\alpha q(1-\rho)/((1-\alpha)\rho)$. If $W^\ast\le q$, the infimum over $W\ge q$ is $f(q)=q^{1-\alpha}\ge1$. If $W^\ast>q$, then $\rho<\alpha$, and
+\[
+f(W^\ast)=\Bigl(\frac{q(1-\rho)}{1-\alpha}\Bigr)^{1-\alpha}\Bigl(\frac\rho\alpha\Bigr)^\alpha\ \ge\ \bigl(\rho q^{(1-\alpha)/\alpha}\bigr)^\alpha\Bigl(\frac{1-\rho}{1-\alpha}\Bigr)^{1-\alpha}\ \ge\ 2^{-\alpha},
+\]
+using $\alpha^{-\alpha}\ge1$ and $1-\rho>1-\alpha$.
+
+\begin{proof}[Proof of~\eqref{eq:nolate}]
+For $k=1$ the inequality holds because $\ln G(T)\ge0$, so let $k\ge2$. Take $\alpha=1-\epsilon$, $m=\lfloor T/k\rfloor$, $m_0=\lceil2m/3\rceil$ and $q=\lceil k^{(1-\epsilon)/\epsilon}\rceil$ (so $q=k$ for $\epsilon=\frac12$), and let $T\ge8(d+1)k^{1/\epsilon}$, or $T\ge4(d+1)k^2$ if $\epsilon=\frac12$. In both cases $T\ge8(d+1)k$.
+\begin{itemize}
+\tightlist
+\item
+  \emph{Range of $m_0$.} $m_0\le m\le T$, and $m_0\ge\frac23(\frac Tk-1)\ge\frac23(8(d+1)-1)\ge d$.
+\item
+  \emph{Size of $\rho$.} Since $d\ge1$, $\rho\ge\frac{2m/3-d+1}T\ge\frac2{3k}-\frac{d-1/3}T\ge\frac1{2k}$, because $T\ge6k(d-\frac13)$.
+\item
+  \emph{The condition.} $\rho q^{\epsilon/(1-\epsilon)}\ge\frac1{2k}\cdot k=\frac12$, so $\nu\ge2^{-(1-\epsilon)}\ge4^{-(1-\epsilon)}$.
+\item
+  \emph{Depth.} $m-m_0=\lfloor m/3\rfloor\ge\frac T{3k}-1$. For general $\epsilon$, with $K=k^{1/\epsilon-1}\ge1$, this is at least $\frac83(d+1)K-1\ge(d+1)(K+1)\ge(d+1)q$, because $\frac53(d+1)K\ge d+2$. For $\epsilon=\frac12$ and $T\ge4(d+1)k^2$, it is at least $\frac43(d+1)k-1\ge(d+1)k=(d+1)q$, because $(d+1)k\ge4>3$.
+\end{itemize}
+
+So $m_0+(d+1)q\le m$, and Lemma~\ref{lem:adcontract} gives $G(m)\ge4^{-(1-\epsilon)d}G(T)^{1-\epsilon}$. The range of $m_0$ also gives $m\ge d$, which later arguments use.
+\end{proof}
+
+\begin{proposition}[The exponent $1/\epsilon$ is necessary]\label{prop:nolatetight}
+Let $D,k\ge1$ and $\epsilon\in(0,1)$. For every $T$ with $kD\le T<D(k/(e4^{1-\epsilon}))^{1/\epsilon}$, inequality~\eqref{eq:nolate} fails for $\Hc_D$.
+\end{proposition}
+
+\begin{proof}
+Here $d=D$ and $G(m)=S(D,m)=\sum_{i\le\min\{D,m\}}\binom mi$ (Appendix~\ref{app:Hd}). Since $m=\lfloor T/k\rfloor\ge D$, $\ln S(D,m)\le D\ln(em/D)\le D\ln(eT/(kD))$, and $\ln S(D,T)\ge\ln\binom TD\ge D\ln(T/D)$. If~\eqref{eq:nolate} held, then $1+\ln(T/D)-\ln k\ge(1-\epsilon)(\ln(T/D)-\ln4)$, that is, $\epsilon\ln(T/D)\ge\ln k-1-(1-\epsilon)\ln4$, or $T/D\ge(k/(e4^{1-\epsilon}))^{1/\epsilon}$, a contradiction.
+\end{proof}
+
+For fixed $\epsilon$ the interval is nonempty once $k>4e^{1/(1-\epsilon)}$. Lemma~\ref{lem:adcontract} shows that $T\ge8(d+1)k^{1/\epsilon}$ suffices, so for inequality~\eqref{eq:nolate} the exponent $1/\epsilon$ is exact, and the remaining gap is the factor $(e4^{1-\epsilon})^{-1/\epsilon}$, which depends on $\epsilon$.
+
+\subsection{The order of $C_\eta$}
+
+\begin{corollary}[H\"older form]\label{cor:holder}
+Let $1\le d=\Ldim(\Hc)<\infty$, let $q\ge3$ be an integer, and let $T-d+1\ge2dq$ and $x=T/d$. Then $\ln G((2d+1)q+d-1)\ge\frac{\ln(q/2)}{\ln x}\ln G(T)$.
+\end{corollary}
+
+\begin{proof}
+Apply Lemma~\ref{lem:adcontract} with $m_0=d(q+1)-1$ and $\alpha=\ln(q/2)/\ln x$. Then $d\le m_0\le T$, and $\rho=\frac{dq}{T-d+1}$ lies in $[q/x,\frac12]$, because $T-d+1\ge2dq$ and $T-d+1\le T$. Since $x\ge2q>q/2$ and $q\ge3$, $\alpha\in(0,1)$. Both factors below increase in their bounds, so $(q(1-\rho))^{1-\alpha}\rho^\alpha\ge(q/2)^{1-\alpha}(q/x)^\alpha=q2^{\alpha-1}x^{-\alpha}=2^\alpha\ge1$, using $x^{-\alpha}=2/q$. Hence $\nu=1$, and the depth is $m_0+(d+1)q=(2d+1)q+d-1$.
+\end{proof}
+
+\begin{theorem}\label{thm:holderLB}
+Let $1\le d=\Ldim(\Hc)<T$, $x=T/d$, $\theta\in(0,1)$, $q\ge3$ an integer and $k=\lceil(\ln\frac1\theta+\frac12\ln(3q))/\beta\rceil$, and suppose $3qk\le x$. Then $\mathrm{LB}\ge\frac{1-\theta}\lambda\max\{d\ln2,\ \alpha\ln G(T)\}$ with $\alpha=\frac{\ln(q/2)}{\ln x}$, and $P/\mathrm{LB}\le2+\frac{\ln x}{(1-\theta)\ln(q/2)}$.
+\end{theorem}
+
+\begin{proof}
+Let $m=(2d+1)q+d-1$. Then $m\le3dq$, as $(d-1)(q-1)\ge0$, so $mk\le3dqk\le T$. Also $T\ge3dq$ gives $T-d+1\ge2dq$, so Corollary~\ref{cor:holder} gives $\ln G(m)\ge\alpha\ln G(T)$, and $\ln G(m)\ge d\ln2$ as $m\ge d$. Since $d\ln2\le\ln G(m)$, the correction term of Theorem~\ref{thm:lowerC} at $(m,k)$ is at most $e^{-k\beta}\sqrt{m/d}\ln G(m)\le\theta(3q)^{-1/2}(3q)^{1/2}\ln G(m)=\theta\ln G(m)$. So $\mathrm{LB}_1(m,k)\ge(1-\theta)\ln G(m)/\lambda$. With $A_2=d/2$, $V=\ln G(T)/(d\lambda)$ and $c=(1-\theta)\alpha$, we get $P\le d(1+V)$ and $\mathrm{LB}\ge d\max\{\frac12,cV\}$, so $P/\mathrm{LB}\le2+1/c$.
+\end{proof}
+
+\begin{proof}[Proof of $C_\eta=O(L/\ln L)$ in Theorem~\ref{thm:fixed}]
+Let $\lambda\le1$, which holds for $\eta\ge\eta_1$ (Lemma~\ref{lem:const}(f)), and recall $\beta>\lambda/4$. If $d\ge T$ or $d=0$, then $P\le2\,\mathrm{LB}$, so let $1\le d<T$, $x=T/d$ and $y=\lambda x$, so that $\ln x=L+\ln y$, and combine the following three bounds.
+
+\emph{(i) $x<\lceil2/\beta\rceil$.} If $T<d\lceil1/\beta\rceil$, the second and third subcases of Lemma~\ref{lem:short}, Case II give $P/\mathrm{LB}\le36.52$; they use only $\lfloor T/k_1\rfloor<d$ and $P\le T$. Otherwise $\mathrm{LB}_1(d,\lceil1/\beta\rceil)\ge0.4381\,d/\lambda$ and $P\le T$ give $P/\mathrm{LB}\le y/0.4381<\lambda(2/\beta+1)/0.4381<(8+\lambda)/0.4381\le20.6$.
+
+\emph{(ii) $x\ge\lceil2/\beta\rceil$.} At $(d,\lceil2/\beta\rceil)$ the correction term is at most $e^{-2}d\ln2$, so $\mathrm{LB}\ge(1-e^{-2})\ln2\,d/\lambda\ge0.599\,d/\lambda$. With $P\le T=dx$ and $P\le d+d(1+\ln x)/\lambda$ (Lemma~\ref{lem:growth}(iii)), $P/\mathrm{LB}\le\min\{y,\ \lambda+1+L+\ln y\}/0.599$.
+
+\emph{(iii) $q=\lfloor y/(3(3.78+2\ln y))\rfloor\ge3$.} Take $\theta=\frac12$ in Theorem~\ref{thm:holderLB}. Then $k=\lceil(\ln2+\frac12\ln(3q))/\beta\rceil<4(\ln2+\frac12\ln(3q))/\lambda+1$, so $3qk<3q(4\ln2+2\ln(3q)+\lambda)/\lambda\le3q(3.78+2\ln y)/\lambda\le x$, since $4\ln2+1<3.78$ and $3q\le y$. The theorem gives $P/\mathrm{LB}\le2+2(L+\ln y)/\ln(q/2)$.
+
+Now let $L\to\infty$, and first let $y\le L/\ln L$. Then (i) or (ii) gives $P/\mathrm{LB}\le\max\{36.52,\,y/0.599\}$, which is $O(L/\ln L)$. If $y>L/\ln L$, then $\ln y\ge12$ once $L$ is large. For $\ln y\ge12$ we have $y/(3(3.78+2\ln y))\ge6$, so $q\ge y/(6(3.78+2\ln y))\ge3$ and $\ln(q/2)\ge\ln y-\ln(12(3.78+2\ln y))\ge\frac12\ln y$, because $e^{u/2}\ge12(3.78+2u)$ for $u\ge12$. Then (iii) gives $P/\mathrm{LB}\le6+4L/\ln y\le6+4L/\ln(L/\ln L)=O(L/\ln L)$. This bound is asymptotic: it is derived for $\ln y\ge12$, which needs $L$ of order $10^6$, and at any fixed $\eta$ the bound to use is $C_{\bet}$.
+\end{proof}
+
+\subsection{Short horizons}
+
+\begin{lemma}[Short horizons]\label{lem:short}
+If $1\le d<T$, then $\mathrm{LB}\ge P/\max\{37,\ 9\ln(2+\ln(4T/d)/\beta)\}$. If $d\ge T$ (including $d=\infty$), then $A_2=T/2\ge P/2$; if $d=0$, then $P=0$.
+\end{lemma}
+
+\begin{proof}
+Let $k=\lceil(\frac12\ln(T/d)+\ln2)/\beta\rceil$, $m=\lfloor T/k\rfloor$ and $k_1=\lceil1/\beta\rceil$. Then $2k\le2+\ln(4T/d)/\beta$, so it suffices to show $P/\mathrm{LB}\le\max\{37,9\ln2k\}$. Since $e^{-k\beta}\le\frac12\sqrt{d/T}$ and $\ln G(m')\ge d\ln2$ for $m'\ge d$, the correction term of Theorem~\ref{thm:lowerC} at $(m',k)$ is at most $e^{-k\beta}\sqrt{m'/d}\,\ln G(m')\le\frac12\ln G(m')$, so $\mathrm{LB}_1(m',k)\ge\ln G(m')/(2\lambda)$ whenever $d\le m'\le m$.
+
+\emph{Case I: $m\ge2d$.} Theorem~\ref{thm:lowerC} at $(m,k)$ and Lemma~\ref{lem:contract} give
+\[
+\mathrm{LB}_1(m,k)\ \ge\ \frac1\lambda\Bigl[\ln G(T)-\ln\frac{\binom Td}{\binom md}-e^{-k\beta}\sqrt{\ln2\,m\ln G(m)}\Bigr],
+\]
+and each factor $\frac{T-i}{m-i}$ ($i<d$) of the binomial ratio is at most $\frac{T-d+1}{m-d+1}<\frac{2T}{m+1}<2k$. So $\ln G(m)\ge\max\{d\ln2,\ \ln G(T)-d\ln2k\}$. If $\ln G(T)\ge2d\ln2k$, then $\mathrm{LB}_1\ge\ln G(T)/(4\lambda)$ and $\mathrm{LB}\ge\max\{d/2,\ln G(T)/(4\lambda)\}\ge P/8$. Otherwise $P\le d(1+2\ln2k/\lambda)$ and $\mathrm{LB}\ge\max\{d/2,\ d\ln2/(2\lambda)\}$, so $P/\mathrm{LB}\le2+(4/\ln2)\ln2k$, by $(1+b/\lambda)/\max\{1,\ln2/\lambda\}\le1+b/\ln2$.
+
+\emph{Case II: $m<2d$.} Then $T<2dk$, and $\ln G(T)\le d\ln(eT/d)\le d(1+\ln2k)$ by Lemma~\ref{lem:growth}(iii). For $m_1\le d$, $G(m_1)=2^{m_1}$ and the correction term at $(m_1,k_1)$ is at most $m_1\ln2/e$, so $\mathrm{LB}_1(m_1,k_1)\ge(1-1/e)\ln2\,m_1/\lambda\ge0.4381\,m_1/\lambda$.
+
+\noindent$\bullet$ If $\lfloor T/k_1\rfloor\ge d$, then $\mathrm{LB}_1(d,k_1)\ge0.4381\,d/\lambda$, and as in Case I, $P/\mathrm{LB}\le2+(1+\ln2k)/0.4381$.
+
+\noindent$\bullet$ If $1\le\lfloor T/k_1\rfloor<d$, then $T/k_1<d+1\le T$, so $k_1\ge2$, $\beta<1$, $\lambda<4$ and $k_1\lambda<8$. So $\mathrm{LB}_1(\lfloor T/k_1\rfloor,k_1)\ge0.4381\,T/16$, and $P/\mathrm{LB}\le36.52$.
+
+\noindent$\bullet$ If $\lfloor T/k_1\rfloor=0$, then $T<1/\beta$, so $\frac1{2\lambda}>\frac1{8\beta}>\frac T8$, and $A_3\ge\frac14\min\{T,\max\{1,T/8\}\}\ge T/32$ ($A_3$ applies since $d\ge1$ gives $|\Hc|\ge2$).
+
+\emph{The constants.} Since $\ln2k\ge\ln2$, Case I gives at most $2+\frac4{\ln2}\ln2k<8.66\ln2k$ and the first subcase of Case II at most $2+\frac{1+\ln2k}{0.4381}<8.47\ln2k$; with $36.52$ and $32$ this is at most $\max\{37,9\ln2k\}$.
+\end{proof}
+
+\paragraph{The factor $C_\beta$.} As $\beta$ grows, the set $\{k\ge1:\beta(k-1)\le\ln(4\sqrt2)+\ln k\}$ shrinks and $1/\beta$ falls, so $C_\beta$ is nonincreasing in $\beta$; since $\bet$ decreases in $\eta$, $C_{\bet}$ is nondecreasing in $\eta$. At $\eta=0.2285$ we have $\beta>0.17467$, so $\bar k_\beta<30.49$ (as $0.17467\cdot29.49>\ln(4\sqrt2)+\ln30.49$), and $9\ln(2+(\ln32+2\ln30.49)/0.17467)<36.995<37$. Hence $C_{\bet}=37$ for $\eta\le0.2285$, which covers $\lam\ge1$ (that is, $\eta\le\eta_1$, where $\eta_1<0.176041$). For larger $\eta$ the value grows, and $C_{\bet}<105.9$ at $\eta=0.49$.
+\section{Proofs for the standard classes}\label{app:consequences}
+
+\subsection{The classes $\mathcal H_d$ and $\mathcal C_d$}\label{app:Hd}
+Let $\mathcal H_d$ be the indicators of sets of at most $d$ points of an infinite domain, and let $\mathcal C_d$ be the union of the cube $\{0,1\}^d$ on $d$ points with the singletons of an infinite domain. Then $\Ldim(\mathcal H_d)=d$, $G_{\mathcal H_d}(m)=\sum_{i\le d}\binom mi\ge(m/d)^d$, $\Ldim(\mathcal C_d)=d$ and $m+1\le G_{\mathcal C_d}(m)\le2^d+m+1$.
+
+\begin{proof}
+For $\mathcal H_d$, a tree that shows a new point $a_s$ at every node of depth $s-1$ is shattered up to depth $d$, since every labeling of $d$ points has at most $d$ ones; and along the all-ones path of a shattered tree of depth $d+1$ the instances are pairwise distinct (a repeated instance would make the path that labels it differently unrealizable), while no member of $\mathcal H_d$ contains $d+1$ points. A sequence of $m$ distinct points realizes $\sum_{i\le d}\binom mi$ patterns, which is also the upper bound of Lemma~\ref{lem:growth}(iii). If $m\ge d$ then $\sum_{i\le d}\binom mi\ge\binom md\ge(m/d)^d$, and if $m<d$ the sum is $2^m\ge1\ge(m/d)^d$. For $\mathcal C_d$, the cube gives a shattered tree of depth $d$. A shattered tree of depth $d+1$ cannot have a cube point at its root, since the label-$1$ branch is a subcube of dimension $d-1$, which has no shattered tree of depth $d$; it cannot have a singleton point at its root, since the label-$1$ branch is a single function; and it cannot have any other point at its root, since the label-$1$ branch is empty. Every realizable path of a tree of depth $m$ is realized by one of the $2^d$ cube functions or by a singleton, and the singletons realize at most $m+1$ paths, since the path of a singleton is fixed by the depth at which its single $1$ is queried; so $G_{\mathcal C_d}(m)\le2^d+m+1$, and the singletons alone give $G_{\mathcal C_d}(m)\ge m+1$.
+\end{proof}
+
+\subsection{Proof of Corollary~\ref{cor:regimes}}
+(a) The lower bound is Corollary~\ref{cor:adaptive}(b), and the upper bound is Theorem~\ref{thm:upper} with $G_{\Hc}(T)\le|\Hc|$ (Lemma~\ref{lem:growth}(iv)).
+
+(b) By Lemma~\ref{lem:growth}(iii) and (iv), $T+1\le G_{\Hc}(T)\le\sum_{i\le d}\binom Ti\le(eT/d)^d$ for $T\ge d$, so $\ln G_{\Hc}(T)$ lies between $\ln(T+1)$ and $d\ln(eT/d)$, and $\ln G_{\Hc}(T)/T\to0$. Hence $P=d+\ln G_{\Hc}(T)/\lam$ for all large $T$, and Theorem~\ref{thm:fixed} gives $\Ms=\Theta_\eta(d+\ln G_{\Hc}(T))=\Theta_\eta(\ln G_{\Hc}(T))$ as $T\to\infty$. By Appendix~\ref{app:Hd}, $\ln G_{\mathcal H_d}(T)\ge d\ln(T/d)$ attains the upper end, and $\ln(T+1)\le\ln G_{\mathcal C_d}(T)\le d\ln2+\ln(T+1)$ attains the lower end; Theorem~\ref{thm:fixed} also gives $\Ms=\Theta_\eta(d+\ln T)$ for $\mathcal C_d$, with constants independent of $d$, whenever $T\ge d+(d\ln2+\ln(T+1))/\lam$.
+
+\emph{Infinite Littlestone dimension.} The second term of Theorem~\ref{thm:lowerC} gives $\Ms_{\mathrm{obl}}\ge\frac12\min\{T,\Ldim\}=T/2$, and $\Ms\le T/2$ by Theorem~\ref{thm:upper}.
+\section{Proofs for noise rates near one half}\label{app:horizon}
+
+Notation is as in Appendix~\ref{app:fixed}; in addition $r=\frac{1-\eta}\eta$, $a=\ln r$ (so $\lambda=sa$) and $S(D,m)=\sum_{i\le\min\{D,m\}}\binom mi$. By Appendix~\ref{app:Hd}, $\mathrm{Ldim}(\mathcal H_D)=D$ and $G_{\mathcal H_D}(m)=S(D,m)$; for $m\ge D$, $S(D,m)\ge\max\{2^D,(m/D)^D\}$ and $S(D,m)\le(em/D)^D$, and for $m\le D$, $S(D,m)=2^m$.
+
+\subsection{An upper bound for $\mathcal H_D$}\label{app:HDupper}
+
+\textbf{The learner THR$(n)$}, for an integer $n\ge1$. For every point $z$ it keeps the net count $S_z$, the number of earlier rounds with $x_t=z$ and $\tilde y_t=1$ minus the number with $x_t=z$ and $\tilde y_t=0$. In round $t$ it predicts $\hat y_t=\mathbf 1[S_{x_t}\ge n]$. Unseen points have $S_z=0$.
+
+For $f:\mathbb Z\to\mathbb R$ and $\eta'\in[0,\eta]$ write \[\mathcal D^0_{\eta'} f(j)=\eta' f(j+1)+(1-\eta')f(j-1)-f(j),\qquad \mathcal D^1_{\eta'} f(j)=(1-\eta')f(j+1)+\eta' f(j-1)-f(j).\] These are the expected one-step changes of $f(S_z)$ (the drifts) when $z$ is shown with flip rate $\eta'$ and $h^\star(z)=0$, respectively $h^\star(z)=1$. We use two facts repeatedly, namely $\eta r+(1-\eta)/r=1$, so $\mathcal D^0_\eta r^j=0$ and $\mathcal D^1_\eta r^{-j}=0$; and $\mathcal D^0_\eta j=-s$, $\mathcal D^1_\eta j=s$. Also $r-1=s/\eta$.
+
+\emph{Points outside the target.} Let $c=r^{-n}$ and $Q(j)=\frac cs\bigl[\frac{1-\eta}s(r^j-1)-j\bigr]$. Define $\Phi(j)=0$ for $j\le0$, $\Phi(j)=Q(j)$ for $0\le j\le n$, and $\Phi(j)=Q(n)+\frac{1-c}s(j-n)$ for $j\ge n$. Then $\Phi\ge0$, $\Phi(0)=0$, $\Phi$ is nondecreasing, and \[\mathcal D^0_{\eta'}\Phi(j)\le c-\mathbf 1[j\ge n]\qquad\text{for all }j\in\mathbb Z,\ \eta'\in[0,\eta].\tag{H1}\]
+To prove this, note that by the two facts, $\mathcal D^0_\eta Q\equiv c$, and the line $\ell(j)=Q(n)+\frac{1-c}s(j-n)$ has $\mathcal D^0_\eta\ell\equiv-(1-c)$. Next, $Q(0)=0$, and since $1-\frac1r=\frac{s}{1-\eta}$, \[Q(-1)=\frac cs\Bigl[-\frac{1-\eta}s\cdot\frac s{1-\eta}+1\Bigr]=0.\] For every $j$, $Q(j)-Q(j-1)=\frac cs\bigl[\frac{1-\eta}s r^{j-1}(r-1)-1\bigr]=\frac cs(r^j-1)$. This is positive for $j\ge1$ and equals $\frac{1-c}s$ at $j=n$ because $cr^n=1$, so $Q(n-1)=\ell(n-1)$. Hence: for $j\le-1$, $\Phi$ vanishes at $j-1,j,j+1$ and $\mathcal D^0_{\eta'}\Phi(j)=0\le c$. For $0\le j\le n-1$, $\Phi$ agrees with $Q$ at $j-1,j,j+1$ (at $j-1=-1$ because $Q(-1)=0$), so $\mathcal D^0_\eta\Phi(j)=c$. For $j\ge n$, $\Phi$ agrees with $\ell$ at $j-1,j,j+1$ (at $n-1$ because $Q(n-1)=\ell(n-1)$), so $\mathcal D^0_\eta\Phi(j)=c-1$. The increments of $\Phi$ are $0$, $\frac cs(r^j-1)$ and $\frac{1-c}s$, all nonnegative, so $\Phi$ is nondecreasing and $\Phi\ge\Phi(0)=0$. Finally $\mathcal D^0_{\eta'}\Phi(j)=\mathcal D^0_\eta\Phi(j)-(\eta-\eta')(\Phi(j+1)-\Phi(j-1))\le \mathcal D^0_\eta\Phi(j)$.
+
+\emph{Points of the target.} Let $K=\eta/s^2$, $\varphi(j)=(n-j)/s+K$ for $j\le n-1$, and $\varphi(j)=Kr^{-(j-n)}$ for $j\ge n$. Then $\varphi\ge0$, $\varphi(0)=n/s+\eta/s^2$, $\varphi$ is nonincreasing, and \[\mathcal D^1_{\eta'}\varphi(j)\le-\mathbf 1[j<n]\qquad\text{for all }j\in\mathbb Z,\ \eta'\in[0,\eta].\tag{H2}\]
+To prove this, note that $\mathcal D^1_\eta$ maps $(n-j)/s+K$ to $-1$ and $Kr^{-(j-n)}$ to $0$. The two formulas agree at $j=n$ (value $K$) and at $j=n-1$, where $1/s+\eta/s^2=(1-\eta)/s^2=Kr$. So $\mathcal D^1_\eta\varphi(j)=-1$ for $j\le n-1$ and $\mathcal D^1_\eta\varphi(j)=0$ for $j\ge n$. Since $\varphi$ is nonincreasing, $\mathcal D^1_{\eta'}\varphi(j)=\mathcal D^1_\eta\varphi(j)-(\eta-\eta')(\varphi(j-1)-\varphi(j+1))\le \mathcal D^1_\eta\varphi(j)$.
+
+\begin{theorem}\label{res:E1}
+Let $D,T,n\ge1$ and $\eta\in(0,\frac12)$. Against every target $h^\star\in\mathcal H_D$ and every adaptive Massart adversary, \[\mathbb EM_T\bigl(\mathrm{THR}(n)\bigr)\le D\Bigl(\frac ns+\frac\eta{s^2}\Bigr)+r^{-n}\,\mathbb EN^-\le D\Bigl(\frac ns+\frac\eta{s^2}\Bigr)+r^{-n}T,\] where $N^-$ is the number of rounds with $h^\star(x_t)=0$. Consequently \[M^\star(\mathcal H_D,T,\eta)\le\min\Bigl\{\frac T2,\ \frac{D(1-\eta)}{(1-2\eta)^2}+\frac D\lambda\Bigl(1+\ln^+\frac{\lambda T}D\Bigr)\Bigr\}.\]
+
+\end{theorem}
+
+\begin{proof}
+Let $S_z(t)$ be the count before round $t$, and put $V^+_t=\sum_{z\in h^\star}\varphi(S_z(t))$ (at most $D$ terms) and $V^-_t=\sum_{z\notin h^\star}\Phi(S_z(t))$ (finitely many nonzero terms, since $\Phi(0)=0$). Condition on everything before round $t$; this fixes $x_t$, $\eta_t\le\eta$ and the counts. If $z=x_t\in h^\star$, the learner errs iff $S_z<n$, and $S_z$ moves up with probability $1-\eta_t$ and down with probability $\eta_t$. So $\mathbb E[V^+_{t+1}-V^+_t\mid\cdot]=\mathcal D^1_{\eta_t}\varphi(S_z)\le-\mathbf 1[\text{error}]$ by (H2), and $V^-$ does not change. If $z\notin h^\star$, the learner errs iff $S_z\ge n$, and $S_z$ moves up with probability $\eta_t$. So $\mathbb E[V^-_{t+1}-V^-_t\mid\cdot]=\mathcal D^0_{\eta_t}\Phi(S_z)\le c-\mathbf 1[\text{error}]$ by (H1), and $V^+$ does not change. All quantities are bounded and $T$ is finite. Summing over $t$ and using $V^\pm\ge0$, $V^+_1\le D\varphi(0)$ and $V^-_1=0$ gives the first display.
+
+For the second, $M^\star\le T/2$ by random guessing. Otherwise take $n=\max\{1,\lceil\ln(\lambda T/D)/a\rceil\}$. If $\lambda T/D>1$ then $r^{-n}\le D/(\lambda T)$; if $\lambda T/D\le1$ then $r^{-1}T\le T\le D/\lambda$. In both cases $r^{-n}T\le D/\lambda$. Also $n\le1+\ln^+(\lambda T/D)/a$, so $Dn/s\le D/s+(D/\lambda)\ln^+(\lambda T/D)$, using $as=\lambda$. Finally $D/s+D\eta/s^2=D(1-\eta)/s^2$. 
+\end{proof}
+
+\subsection{The bound in terms of $P_\lambda$ on $\mathcal H_D$}
+
+\begin{lemma}\label{lem:HDPlambda}
+For all $D,T\ge1$ and all $\eta\in(0,\frac12)$, $\Ms(\mathcal H_D,T,\eta)\le11.2\,P_\lambda$, where $P_\lambda=\min\{T,D+\ln G_{\mathcal H_D}(T_\lambda)/\lambda\}$ and $T_\lambda=\lceil\min\{1,\lambda\}T\rceil$.
+\end{lemma}
+
+\begin{proof}
+Put $x=\lambda T/D$ and $F=\min\{T,\,D+(D/\lambda)\ln(e+x)\}$. We show $\Ms\le5F$ and $F\le2.24\,P_\lambda$. We use Lemma~\ref{lem:const}(d) and Theorem~\ref{res:E1}, which give $M^\star\le4D+(D/\lambda)(4+\ln^+x)\le4D+5(D/\lambda)\ln(e+x)$, because $4+\ln^+x\le5\ln(e+x)$. With $M^\star\le T/2$ this gives $M^\star\le5F$.
+
+\emph{Comparison of $F$ and $P_\lambda$.} Use $\ln S(D,m)\le D\ln(em/D)$ for $m\ge D$, $\ln S(D,m)\ge D\max\{\ln2,\ln(m/D)\}$ for $m\ge D$, and $\inf_{y>1}\max\{\ln2,\ln y\}/\ln(e+y)=\ln2/\ln(e+2)>0.4467$ (attained at $y=2$; for $y\ge2$ the ratio $\ln y/\ln(e+y)$ is increasing).
+
+\emph{Case $\lambda\le1$, $T_\lambda\le D$.} Then $\lambda T\le D$, so $T\le D/\lambda$ and $F=T$. Also $P_\lambda\ge\min\{T,T_\lambda\ln2/\lambda\}\ge T\ln2$, since $T_\lambda\ge\lambda T$.
+
+\emph{Case $\lambda\le1$, $T_\lambda>D$.} Then $\lambda T>D$, i.e.~$x>1$. The lower estimate gives $\ln S(D,T_\lambda)\ge D\max\{\ln2,\ln x\}\ge0.4467D\ln(e+x)$, so $P_\lambda\ge0.4467F$.
+
+\emph{Case $\lambda>1$.} Then $T_\lambda=T$. If $T\le D$, then $P_\lambda=F=T$. If $T>D$, put $y=T/D$. Since $(D/\lambda)\ln\lambda\le D/e$ and $e+\lambda y\le\lambda(e+y)$, we get $F\le1.37D+(D/\lambda)\ln(e+y)\le2.24(D+\ln S(D,T)/\lambda)$, and $F\le T$.
+
+Since $1/\ln2<2.24$ and $1/0.4467<2.24$, in every case $F\le2.24\,P_\lambda$, so $\Ms\le5F\le11.2\,P_\lambda$.
+\end{proof}
+
+\subsection{Proof of Proposition~\ref{prop:necessity}}
+
+Part (a) is the second bound of Theorem~\ref{res:E1}.
+
+\begin{proof}[Proof of (b)]
+Let $L=\ln(1/\lambda)\ge3$, $y=L+2\ln L$, $D\ge1$ and $T=D\lceil y/\lambda\rceil$. Then $\lambda\le e^{-3}$ and $\lambda\ge2s^2$ give $s\le0.1578$, so $r=\frac{1+s}{1-s}\le1.375$, and $(1-\eta)/s^2\le r/\lambda\le1.375/\lambda$ by Lemma~\ref{lem:const}(d). Also $\lambda T/D\in[y,y+\lambda]$, so $\ln(\lambda T/D)\le\ln y+\lambda/y$, and $\lambda/y\le e^{-3}/(3+2\ln3)<0.0096$. Theorem~\ref{res:E1} gives $\Ms(\mathcal H_D,T,\eta)\le(D/\lambda)(1.375+1+\ln y+0.0096)\le(D/\lambda)(2.39+\ln y)$. Next, $\ln S(D,T)\ge D\ln(T/D)\ge D\ln(y/\lambda)=D(L+\ln y)$. In addition, $T\ge Dy/\lambda\ge D+(D/\lambda)(L+\ln y)$, because $y-L-\ln y=2\ln L-\ln(L+2\ln L)$ is increasing in $L$ and at least $0.549>\lambda$ for $L\ge3$. So $P\ge D+(D/\lambda)(L+\ln y)$, whether or not the cap $T$ binds. Dividing, $P/\Ms\ge(L+\ln y)/(2.39+\ln y)$, which tends to infinity as $\eta\to\frac12$, so no $c>0$ has $\Ms\ge c\,P$ for all classes, horizons and noise rates. Since $\Ms_{\mathrm{obl}}\le\Ms$, a factor $c$ with $\Ms_{\mathrm{obl}}\ge P/c$ on $\mathcal H_D$ at this horizon satisfies $c\ge P/\Ms(\mathcal H_D,T,\eta)$.
+\end{proof}
+
+\subsection{Proof of Corollary~\ref{cor:Plambda}}
+
+\begin{proof}
+If $d\ge T$, then $A_2=T/2\ge P_\lambda/2$; if $d=0$, then $P_\lambda=0$. Let $1\le d<T$, $x=T/d$, $y=\lambda x$ and $k_1=\lceil1/\beta\rceil$.
+
+\emph{Case $\lambda\ge1$.} Then $T_\lambda=T$ and $P_\lambda=P$, and $\eta\le\eta_1$ by Lemma~\ref{lem:const}(f). Theorem~\ref{thm:fixed} gives $P\le C_{\bet}\mathrm{LB}=37\,\mathrm{LB}$ (Appendix~\ref{app:fixed}).
+
+\emph{Case $\lambda<1$ and $T<dk_1$.} The second and third subcases of Lemma~\ref{lem:short}, Case II use only $\lfloor T/k_1\rfloor<d$ and $P\le T$, and give $T/\mathrm{LB}\le36.52$. Since $P_\lambda\le T$, $P_\lambda/\mathrm{LB}\le36.52$.
+
+\emph{Case $\lambda<1$, $T\ge dk_1$ and $y\le4+\lambda$.} Then $T_\lambda\le\lambda T+1\le5d+1\le6d$, so $\ln G(T_\lambda)\le d\ln(6e)$ (Lemma~\ref{lem:growth}(iii) and $\sum_{i\le d}\binom mi\le(em/d)^d$ for $m\ge d$, if $T_\lambda\ge d$, and $\ln G(T_\lambda)\le d\ln2$ otherwise). As in Lemma~\ref{lem:short}, $\mathrm{LB}\ge\mathrm{LB}_1(d,k_1)\ge0.4381\,d/\lambda$. So $P_\lambda/\mathrm{LB}\le(\lambda+\ln(6e))/0.4381\le(1+\ln(6e))/0.4381<8.66$.
+
+\emph{Case $\lambda<1$ and $y>4+\lambda$.} Put $x_h=T_\lambda/d$, so $y\le x_h\le y+1$ and $T_\lambda>d$. Then $\ln G(T_\lambda)\le d(1+\ln x_h)$, by Lemma~\ref{lem:growth}(iii) and $\sum_{i\le d}\binom mi\le(em/d)^d$ for $m\ge d$, and $P_\lambda\le d+d(1+\ln x_h)/\lambda$. Since $k_1<4/\lambda+1<x$, $\mathrm{LB}\ge\mathrm{LB}_1(d,k_1)\ge0.4381\,d/\lambda$, so $P_\lambda/\mathrm{LB}\le(\lambda+1+\ln x_h)/0.4381\le(2+\ln(y+1))/0.4381$. This is at most $36.52$ if $\ln(y+1)\le14$.
+
+Let $\ln(y+1)>14$, so $u=\ln y>13.9$, and let $q=\lfloor y/(3(3.78+2u))\rfloor$. As in the proof of $C_\eta=O(L/\ln L)$ in Appendix~\ref{app:fixed}, $q\ge y/(6(3.78+2u))\ge3$ and $\ln(q/2)\ge u/2$. Also $T_\lambda-d+1\ge yd-d+1\ge2dq$, since $2q\le y/5$ and $y\ge2$. Corollary~\ref{cor:holder} at horizon $T_\lambda$ gives $\ln G(m)\ge\alpha_h\ln G(T_\lambda)$ for $m=(2d+1)q+d-1$ and $\alpha_h=\ln(q/2)/\ln x_h$. Let $k=\lceil(\ln2+\frac12\ln(3q))/\beta\rceil$. Since $\beta>\lambda/4$ and $\lambda<1$, $3qk<3q(4\ln2+2\ln(3q)+\lambda)/\lambda\le3q(3.78+2u)/\lambda\le x$ by the choice of $q$, so $mk\le3dqk\le T$. As in the proof of Theorem~\ref{thm:holderLB} with $\theta=\frac12$, $\mathrm{LB}_1(m,k)\ge\ln G(m)/(2\lambda)\ge\max\{d\ln2,\alpha_h\ln G(T_\lambda)\}/(2\lambda)$. With $A_2=d/2$ and $V=\ln G(T_\lambda)/(d\lambda)$, $P_\lambda\le d(1+V)$ and $\mathrm{LB}\ge d\max\{\frac12,\alpha_hV/2\}$, so
+\[
+\frac{P_\lambda}{\mathrm{LB}}\ \le\ 2+\frac2{\alpha_h}\ =\ 2+\frac{2\ln x_h}{\ln(q/2)}\ \le\ 2+\frac{4\ln(y+1)}{\ln y}\ <\ 6.1 .
+\]
+So in each of the cases above $P_\lambda\le37\,\mathrm{LB}$, which proves the corollary.
+\end{proof}
+\section{Computed constants}\label{app:numerics}
+No result of the paper depends on a simulation. Two sets of proved constants rest on cell computations, and the lemmas that use them say so. The constant $5.26$ of Theorem~\ref{thm:upper} rests on Lemma~\ref{lem:abs}: $6000$ geometric cells on $[10^{-12},\frac14]$, with monotonicity arguments proved by hand and values computed in double precision, give a largest cell bound of $5.2510$. A $60$-digit comparison at $33$ test points (largest relative error $1.73\cdot10^{-14}$) supports the double-precision values, which are inflated by a factor $1+10^{-5}$. On a fine grid the quantity bounded there has largest value $5.2412$, at $\eta=0.0569$. The constants of Corollary~\ref{cor:unknown} rest on $60$-digit arithmetic on $40{,}000$ cells, again with monotonicity arguments proved by hand (Appendix~\ref{app:unknown}).
+
+\paragraph{The values of $C_\eta$.} The values $6.44$, $9.26$, $12.49$ and $17.32$ in Sections~\ref{sec:intro} and~\ref{sec:fixed} are upper bounds from a cell-by-cell evaluation of the bounds in the proofs, not closed-form theorems. For fixed $\eta$ and $1\le d<T$, each bound below on $P/\mathrm{LB}$ depends only on $x=T/d$ and $V=\ln G(T)/d$: Lemma~\ref{lem:short}; the factor $16$ of Theorem~\ref{thm:fixed} where it applies; the shattered-tree bound from $\mathrm{LB}_1(d,\lfloor x\rfloor)$ and $A_2$; and Lemma~\ref{lem:adcontract} in its general form, with $\nu<1$ allowed (an additive loss $d\ln(1/\nu)$), $m_0=da+d-1$ for an integer $a\ge1$ (so that $\rho\ge a/x$), a free split of the depth budget between $m_0$ and $q$, and $\theta$ in a finite menu from $0.5$ down to $0.03$ in Theorem~\ref{thm:lowerC}. The computation does not use the term $A_3$ of Theorem~\ref{thm:lowerC}. The computation takes, on each cell of a grid in $(x,V)$, the least of these bounds, and reports the largest value over the cells. The $x$-cells are geometric with ratio $1.004$ ($1.002$ at $\eta=0.1$), and the $V$-grid has $300$ points ($1500$ at $\eta=0.1$). In each cell, feasibility is checked at the left end of $x$ and the formula is evaluated at the right end, and the numerator is taken at the right end of the $V$-cell and the denominator at its left end, so each cell value bounds the cell from above, up to floating-point error. The grid covers $\lam x\le10^9$; for larger $\lam x$, Theorem~\ref{thm:holderLB} with $\theta=\frac12$ and $q=\lfloor\lam x/(3(4\ln2+\lam+2\ln(\lam x)))\rfloor$ gives at most $5.7$ at these four values of $\eta$. The largest values occur at $\lam x$ between about $3.7$ and $49$, where the shattered-tree bound decides. This evaluation gives $6.431$, $9.257$, $12.484$ and $17.317$ at $\eta=0.1$, $0.3$, $0.45$ and $0.49$. A first, coarser evaluation, with $\theta$ down to $0.05$ and the bounds taken at grid points only, gives $6.43$, $9.26$, $12.66$ and $17.51$, and the printed values are the certified values, rounded up. The scripts, their output logs, the computation of the bound $5.7$ for $\lam x>10^9$, and a README that maps each printed value to a script and a log line are in the supplementary material.
+
+\paragraph{Checks.} Exact checks of the induction of Lemma~\ref{lem:adcontract} on random tries, of the potentials of Theorem~\ref{res:E1}, of the Bayes mixture and the weighted majority of Section~\ref{sec:upper}, and of the learner of Corollary~\ref{cor:unknown} on small instances found no violation.
+\end{document}
